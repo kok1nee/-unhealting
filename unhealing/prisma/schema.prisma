@@ -232,3 +232,11 @@ model GuildBackup {
 
   @@index([guildId, createdAt(sort: Desc)])
 }
+
+/// Gateway/command deduplication so two overlapping instances (e.g. a Railway redeploy) never run the same command twice.
+model ProcessedEvent {
+  key       String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

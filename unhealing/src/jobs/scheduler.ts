@@ -4,6 +4,7 @@ import { log } from '../utils/logger.js';
 import { endGiveaway } from '../services/giveaway.js';
 import { blackjackAct } from '../services/casino.js';
 import { createBackup, unlock } from '../services/security.js';
+import { pruneEvents } from '../services/dedupe.js';
 import { bjEmbed, bjRow } from '../commands/economy.js';
 
 const BACKUP_EVERY_MS = 6 * 3_600_000;
@@ -62,6 +63,7 @@ export async function startScheduler(client: Client) {
   if (r.count) log.warn('recovered interrupted tasks', { count: r.count });
   for (const g of client.guilds.cache.values()) await ensureGuildTasks(g.id);
   timer = setInterval(() => void tick(client), 10_000);
+  setInterval(() => void pruneEvents().catch((err) => log.warn('event prune failed', { err })), 3_600_000).unref();
   timer.unref();
   void tick(client);
 }

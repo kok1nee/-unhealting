@@ -9,7 +9,6 @@ export const securitySchema = z.object({
   raidJoinCount: n(8, 2, 100),
   raidJoinWindowSec: n(10, 2, 300),
   minAccountAgeHours: n(0, 0, 24 * 365),
-  mentionLimit: n(6, 2, 50),
   spamCount: n(7, 3, 50),
   spamWindowSec: n(8, 2, 120),
   repeatCount: n(4, 2, 20),

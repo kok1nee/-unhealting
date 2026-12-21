@@ -1,5 +1,6 @@
 import { AuditLogEvent, Events, type Client } from 'discord.js';
 import { onInteraction } from './interaction.js';
+import { handlePrefixMessage } from '../commands/prefix/handler.js';
 import { awardMessageXp } from '../services/leveling.js';
 import * as sec from '../services/security.js';
 import * as cm from '../services/community.js';
@@ -12,6 +13,7 @@ const safe = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<unknow
 export function registerEvents(client: Client) {
   client.on(Events.InteractionCreate, (i) => void onInteraction(i));
   client.on(Events.MessageCreate, safe('messageCreate', async (m) => {
+    if (await handlePrefixMessage(m)) return;
     if (await sec.inspectMessage(m)) return;
     await awardMessageXp(m);
   }));

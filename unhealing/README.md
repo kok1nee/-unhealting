@@ -18,9 +18,15 @@ This lives in `unhealing/` next to the legacy TitanBot code; it shares nothing w
 | `ticket` | `panel` `setup` `history` (open/claim/close are buttons) |
 | `admin` | `dashboard` (select menu + toggle button) `set` (validated settings) `logs` |
 
+## Text commands
+
+`lowkey!` and `unhealing!` (case-insensitive) run the same commands as `/unhealing`, through the same handlers and permission checks: `lowkey! economy pay @user 100`, `unhealing! mod warn @user being rude`. `lowkey! help` lists every command with its usage. Positional arguments follow the slash option order; the last text option takes the rest of the line; use quotes or `name=value` otherwise. Private ("ephemeral") replies are sent by DM. `admin dashboard` is slash-only. Duplicate processing (e.g. two instances during a redeploy) is prevented by a database claim on each interaction/message ID.
+
+**Announcements:** mention counts (@everyone, @here, roles, users) are never used by anti-spam or anti-raid detection.
+
 ## What it does and does not do
 
-**Security.** Detects mass joins, message spam, repeated messages, mention spam, denylisted / raw-IP / punycode links, mass channel and role deletion, mass bans/kicks, webhook creation bursts, unauthorized bot additions, and dangerous permission grants.
+**Security.** Detects mass joins, message spam, repeated messages, denylisted / raw-IP / punycode links, mass channel and role deletion, mass bans/kicks, webhook creation bursts, unauthorized bot additions, and dangerous permission grants.
 - Attribution comes from the audit log (target must match and entry must be < 8s old). **If no entry matches, the bot records a low-severity "unattributed" incident and takes no action against anyone.**
 - Mass joins trigger a lockdown only; joiners are never punished for joining in a burst.
 - Message-abuse actions apply to the message's own author (delete + 10 min timeout), skipping trusted users and members with Manage Messages.

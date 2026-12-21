@@ -1,19 +1,17 @@
 import { MessageFlags, type Interaction } from 'discord.js';
-import { findHandler } from '../commands/index.js';
+import { runCommand, errorEmbed } from '../commands/run.js';
+import { claimEvent } from '../services/dedupe.js';
 import { handleBlackjackButton } from '../commands/economy.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { UserError } from '../utils/errors.js';
 import { allow } from '../utils/rateLimit.js';
-import { log } from '../utils/logger.js';
 import { embed } from '../theme.js';
 import * as gw from '../services/giveaway.js';
 import * as cm from '../services/community.js';
 
 async function fail(i: Interaction, e: unknown) {
-  const user = e instanceof UserError;
-  if (!user) log.error('interaction failed', { err: e, id: i.id, type: i.type });
   if (!i.isRepliable()) return;
-  const payload = { embeds: [embed(user ? 'Not allowed' : 'Error', user ? (e as Error).message : 'Something went wrong. Nothing was charged twice and the error was logged.', 'danger')], components: [] as never[] };
+  const payload = { embeds: [errorEmbed(e)], components: [] as never[] };
   try {
     if (i.deferred || i.replied) await i.editReply(payload);
     else await i.reply({ ...payload, flags: MessageFlags.Ephemeral });
@@ -26,13 +24,12 @@ export async function onInteraction(i: Interaction) {
       if (i.isRepliable()) await i.reply({ content: 'UNHEALING works inside servers only.', flags: MessageFlags.Ephemeral });
       return;
     }
-    if (!allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
+    if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
 
     if (i.isChatInputCommand()) {
       if (i.commandName !== 'unhealing') return;
-      const h = findHandler(i.options.getSubcommandGroup(false), i.options.getSubcommand());
-      if (!h) throw new UserError('Unknown command.');
-      await h(i);
+      if (!(await claimEvent(`ix:${i.id}`))) return; // another instance already handles this interaction
+      await runCommand(i, i.options.getSubcommandGroup(false), i.options.getSubcommand());
     } else if (i.isButton()) {
       const [ns, action, ref] = i.customId.split(':');
       if (ns === 'bj') await handleBlackjackButton(i);

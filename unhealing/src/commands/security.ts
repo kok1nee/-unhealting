@@ -33,7 +33,7 @@ export const security: Module = {
       const x = s.security;
       const e = embed('Security status', `Protection **${yn(x.enabled)}** · Lockdown **${s.lockdownUntil ? `until <t:${Math.floor(s.lockdownUntil.getTime() / 1000)}:R>` : 'off'}**`).addFields(
         { name: 'Raid', value: `${x.raidJoinCount} joins / ${x.raidJoinWindowSec}s\nAuto-lockdown ${yn(x.autoLockdown)} (${x.lockdownMinutes}m)`, inline: true },
-        { name: 'Messages', value: `Mentions ≥ ${x.mentionLimit}\nSpam ${x.spamCount}/${x.spamWindowSec}s\nRepeats ${x.repeatCount}\nLinks ${yn(x.blockLinks)}`, inline: true },
+        { name: 'Messages', value: `Mentions are never punished\nSpam ${x.spamCount}/${x.spamWindowSec}s\nRepeats ${x.repeatCount}\nLinks ${yn(x.blockLinks)}`, inline: true },
         { name: 'Anti-nuke', value: `Channels ${x.nukeChannelDeletes} · Roles ${x.nukeRoleDeletes}\nBans ${x.nukeBans} · Webhooks ${x.nukeWebhooks}\nper ${x.nukeWindowSec}s · response **${x.punishNukers}**`, inline: true },
         { name: 'Log channel', value: s.secLogChannel ? `<#${s.secLogChannel}>` : 'not set', inline: true },
       ).setDescription(`Protection **${yn(x.enabled)}**. Change values with \`/unhealing admin set\`.`);

@@ -58,6 +58,7 @@ export const admin: Module = {
   handlers: {
     async dashboard(i) {
       requireAdmin(i);
+      if ('isPrefix' in i) throw new UserError('The dashboard uses private buttons and menus: run /unhealing admin dashboard.');
       await i.reply({ embeds: [await sectionEmbed(i.guildId, 'security')], components: components('security', true), flags: ephemeral });
     },
     async set(i) {

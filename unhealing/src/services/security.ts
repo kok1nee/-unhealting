@@ -47,6 +47,8 @@ export function suspiciousLink(text: string, denylist: string[]): string | null 
   }
   return null;
 }
+/** Text used for repeat detection: mentions removed, so a message made only of pings can never count as a repeat. */
+export const repeatableContent = (s: string) => s.replace(/<(?:@[!&]?|#)\d+>|@everyone|@here/g, '').trim();
 export const normalizeContent = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 // ---------------------------------------------------------------- state
@@ -276,15 +278,14 @@ export async function inspectMessage(msg: Message): Promise<boolean> {
   if (await isTrusted(guild, msg.author.id)) return false;
 
   let offence: string | null = null;
-  const mentions = msg.mentions.users.size + msg.mentions.roles.size + (msg.mentions.everyone ? 5 : 0);
-  if (mentions >= s.mentionLimit) offence = `mention spam (${mentions})`;
-  else if (s.blockLinks && msg.content) { const l = suspiciousLink(msg.content, s.linkDenylist); if (l) offence = `malicious link: ${l}`; }
+  // Mentions (@everyone, @here, roles, users, any count) are deliberately NOT evidence of abuse, so staff announcements are never affected.
+  if (s.blockLinks && msg.content) { const l = suspiciousLink(msg.content, s.linkDenylist); if (l) offence = `malicious link: ${l}`; }
   if (!offence) {
     const key = `${guild.id}:${msg.author.id}`;
     const rate = counters.hit(`spam:${key}`, s.spamWindowSec * 1000);
     if (rate >= s.spamCount) offence = `message spam (${rate} in ${s.spamWindowSec}s)`;
-    else if (msg.content.length > 3) {
-      const norm = normalizeContent(msg.content);
+    else if (repeatableContent(msg.content).length > 3) {
+      const norm = normalizeContent(repeatableContent(msg.content));
       const same = lastContent.get(key) === norm ? counters.hit(`rep:${key}`, 60_000) : (counters.reset(`rep:${key}`), counters.hit(`rep:${key}`, 60_000));
       lastContent.set(key, norm);
       if (same >= s.repeatCount) offence = `repeated message (${same}x)`;

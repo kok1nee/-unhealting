@@ -116,3 +116,33 @@ t('admin adjust never produces negative balance', async () => {
   assert.equal(await eco.adminAdjust(G, 'adm', 'set', 42, 'a'), 42n);
   assert.equal(await ledgerSum('adm'), 42n);
 });
+
+t('dedupe: an event key is claimed exactly once, even concurrently', async () => {
+  const { claimEvent } = await import('../src/services/dedupe.js');
+  const key = `test-${Date.now()}`;
+  const res = await Promise.all(Array.from({ length: 10 }, () => claimEvent(key)));
+  assert.equal(res.filter(Boolean).length, 1);
+  await prisma.processedEvent.deleteMany({ where: { key } });
+});
+
+t('text command and slash share business logic: balance via prefix path reads the same wallet', async () => {
+  const { PrefixContext, resolveOptions } = await import('../src/commands/prefix/adapter.js');
+  const { runCommand } = await import('../src/commands/run.js');
+  const { parseCommand } = await import('../src/commands/prefix/parser.js');
+  const { buildCommand } = await import('../src/commands/index.js');
+  const groups = buildCommand().toJSON().options as any[];
+  const sent: any[] = [];
+  const user: any = { id: 'prefix-user', bot: false, send: async (p: any) => { sent.push(p); return { id: 'dm' }; } };
+  const msg: any = {
+    id: 'm', guildId: G, author: user, guild: { id: G, roles: { cache: new Map() }, channels: { cache: new Map() } },
+    member: { id: user.id, permissions: { has: () => false } }, channel: { permissionsFor: () => ({ has: () => false }), sendTyping: async () => undefined },
+    client: { users: { fetch: async () => user } }, reply: async (p: any) => { sent.push(p); return { id: 'r', edit: async (q: any) => q }; },
+  };
+  const parsed = parseCommand('economy balance', groups);
+  const sub = groups.find((g) => g.name === 'economy').options.find((s: any) => s.name === 'balance');
+  await runCommand(new PrefixContext(msg, await resolveOptions(msg, sub, parsed)).asCtx(), 'economy', 'balance');
+  assert.equal(sent.length, 1);
+  assert.match(JSON.stringify(sent[0].embeds[0].toJSON()), /500/);
+  assert.equal((await eco.getWallet(G, 'prefix-user')).balance, 500n);
+  await prisma.economyTransaction.deleteMany({ where: { guildId: G, userId: 'prefix-user' } });
+});
