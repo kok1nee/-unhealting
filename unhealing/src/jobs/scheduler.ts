@@ -25,7 +25,7 @@ async function run(client: Client, kind: string, refId: string) {
       }
       break;
     }
-    case 'LOCKDOWN_END': { const guild = client.guilds.cache.get(refId); if (guild) await unlock(guild, 'lockdown expired'); else await prisma.guildConfig.updateMany({ where: { guildId: refId }, data: { lockedAt: null, lockdownUntil: null } }); break; }
+    case 'LOCKDOWN_END': { const guild = client.guilds.cache.get(refId); if (guild) await unlock(guild, 'lockdown expired'); else await prisma.lockdown.deleteMany({ where: { guildId: refId } }); break; }
     case 'BACKUP': {
       const guild = client.guilds.cache.get(refId);
       if (guild) await createBackup(guild, 'scheduled');
