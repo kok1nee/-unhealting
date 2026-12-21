@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Client, GatewayIntentBits, Partials, REST, Routes, ActivityType } from 'discord.js';
+import { Client, Events, GatewayIntentBits, Partials, REST, Routes, ActivityType } from 'discord.js';
 import { loadEnv } from './config/env.js';
 import { prisma } from './db.js';
 import { buildCommand } from './commands/index.js';
@@ -32,7 +32,7 @@ async function main() {
 
   const health = startHealth(client, env.PORT);
 
-  client.once('ready', async (c) => {
+  client.once(Events.ClientReady, async (c) => {
     log.info('ready', { tag: c.user.tag, guilds: c.guilds.cache.size });
     c.user.setPresence({ activities: [{ name: TAGLINE, type: ActivityType.Watching }] });
     try {
