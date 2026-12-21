@@ -3,7 +3,7 @@ import { ZodError } from 'zod';
 import { embed } from '../theme.js';
 import { getSettings, schemas, setChannels, updateSection, type SectionName } from '../config/settings.js';
 import { UserError } from '../utils/errors.js';
-import { type Module, requireAdmin, requirePerm, P, ephemeral } from './util.js';
+import { type Module, requireAdmin, requireOwner, requirePerm, P, ephemeral } from './util.js';
 
 const SECTIONS = Object.keys(schemas) as SectionName[];
 const sectionOpt = (o: any) => o.setName('section').setDescription('Settings section').setRequired(true).addChoices(...SECTIONS.map((s) => ({ name: s, value: s })));
@@ -40,6 +40,7 @@ export async function handleDashButton(i: ButtonInteraction<'cached'>) {
   requireAdmin(i);
   const section = i.customId.split(':')[2] as SectionName;
   if (!SECTIONS.includes(section) || !hasEnabled(section)) throw new UserError('Nothing to toggle.');
+  if (section === 'security' && i.user.id !== i.guild.ownerId) throw new UserError('Only the server owner can change security settings.');
   const cur = (await getSettings(i.guildId))[section] as { enabled: boolean };
   await updateSection(i.guildId, section, { enabled: !cur.enabled });
   await i.update({ embeds: [await sectionEmbed(i.guildId, section)], components: components(section, true) });
@@ -65,6 +66,7 @@ export const admin: Module = {
       requireAdmin(i);
       const section = i.options.getString('section', true) as SectionName;
       const key = i.options.getString('key', true);
+      if (section === 'security') requireOwner(i); // protection changes are owner-only
       if (!(key in (schemas[section] as any).shape)) throw new UserError(`Unknown key \`${key}\` for ${section}. Keys: ${Object.keys((schemas[section] as any).shape).join(', ')}`);
       try {
         const next = await updateSection(i.guildId, section, { [key]: coerce(i.options.getString('value', true)) });

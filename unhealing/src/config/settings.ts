@@ -4,16 +4,26 @@ import { prisma } from '../db.js';
 const n = (d: number, min = 0, max = 1_000_000_000) => z.number().int().min(min).max(max).default(d);
 const id = z.string().regex(/^\d{15,25}$/).nullable().default(null);
 
+const destructiveKinds = z.enum(['channelDelete', 'roleDelete', 'ban', 'webhook', 'permission', 'botAdd']);
+
 export const securitySchema = z.object({
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(true),            // master switch
+  raidEnabled: z.boolean().default(true),        // anti-raid: mass joins, coordinated spam, bot additions
+  spamEnabled: z.boolean().default(true),        // anti-spam: floods, repeats, malicious links, phishing
   raidJoinCount: n(8, 2, 100),
   raidJoinWindowSec: n(10, 2, 300),
-  minAccountAgeHours: n(0, 0, 24 * 365),
+  raidQuarantine: z.boolean().default(false),    // timeout young-account joiners during a raid
+  quarantineMinutes: n(30, 1, 1440),
+  quarantineMaxAccountAgeDays: n(7, 1, 365),
+  coordUsers: n(4, 2, 50),                       // distinct users posting the same text
+  coordWindowSec: n(30, 5, 300),
   spamCount: n(7, 3, 50),
   spamWindowSec: n(8, 2, 120),
   repeatCount: n(4, 2, 20),
   blockLinks: z.boolean().default(true),
+  phishing: z.boolean().default(true),
   linkDenylist: z.array(z.string().max(100)).max(100).default([]),
+  nukeMode: z.enum(['monitor', 'strict']).default('strict'),
   nukeChannelDeletes: n(3, 1, 50),
   nukeRoleDeletes: n(3, 1, 50),
   nukeBans: n(4, 1, 50),
@@ -24,6 +34,11 @@ export const securitySchema = z.object({
   punishNukers: z.enum(['none', 'strip', 'kick', 'ban']).default('strip'),
   blockUnauthorizedBots: z.boolean().default(true),
   alertOwner: z.boolean().default(true),
+  traitorEnabled: z.boolean().default(true),
+  traitorMode: z.enum(['monitor', 'strict']).default('monitor'),
+  traitorThreshold: n(2, 1, 20),
+  traitorWindowSec: n(60, 5, 3600),
+  traitorActions: z.array(destructiveKinds).min(1).default(['channelDelete', 'roleDelete', 'ban', 'webhook', 'permission']),
 });
 
 export const moderationSchema = z.object({
@@ -98,7 +113,6 @@ export interface GuildSettings {
   security: SecuritySettings; moderation: ModerationSettings; welcome: WelcomeSettings;
   economy: EconomySettings; casino: CasinoSettings; leveling: LevelingSettings; tickets: TicketSettings;
   modLogChannel: string | null; secLogChannel: string | null; logChannel: string | null;
-  lockdownUntil: Date | null;
 }
 
 const cache = new Map<string, { at: number; value: GuildSettings }>();
@@ -115,7 +129,7 @@ export function parseSettings(row: Record<string, any> | null): GuildSettings {
     leveling: levelingSchema.parse(r.leveling ?? {}),
     tickets: ticketsSchema.parse(r.tickets ?? {}),
     modLogChannel: r.modLogChannel ?? null, secLogChannel: r.secLogChannel ?? null,
-    logChannel: r.logChannel ?? null, lockdownUntil: r.lockdownUntil ?? null,
+    logChannel: r.logChannel ?? null,
   };
 }
 

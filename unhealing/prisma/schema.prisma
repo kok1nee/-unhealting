@@ -240,3 +240,14 @@ model ProcessedEvent {
 
   @@index([createdAt])
 }
+
+/// Active lockdown and the exact changes the bot made, so unlock restores only those.
+model Lockdown {
+  guildId   String   @id
+  reason    String
+  auto      Boolean  @default(false)
+  startedBy String?
+  startedAt DateTime @default(now())
+  endsAt    DateTime
+  state     Json
+}
