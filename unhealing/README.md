@@ -208,3 +208,23 @@ unzip -o ~/storage/downloads/UNHEALING-dashboard-v2.zip -d ~/music-restore && pr
 Open the compare link printed by the installer, create and merge the pull request, then confirm Railway deployment is active. Open your usual dashboard URL. No domain or variable changes are necessary. The installer uses the latest main branch, refuses unexpected dashboard source changes, reuses dependencies when the lock matches, runs the build/typecheck/tests, and pushes only a review branch. Database-dependent tests may skip when the test database is unavailable.
 
 Local verification: TypeScript checked against mocked Discord/database dependencies, mock HTTP route checks for login/replay, owner authorization, secure cookie, navigation, setting validation, cross-origin rejection, CSRF and logout. Chromium rendering checked on desktop and mobile. Full production build and live server behavior still require installation and deployment. Preview screenshots contain demonstration data.
+
+## Guardian Dashboard V3
+
+Visual and navigation update for the merged Dashboard V2 in `kok1nee/-unhealting`. Adds a cinematic guardian display, animated radar motif, seven-day UTC incident chart, permission and Lavalink readiness meters, a module launcher, responsive layouts and updated login styling. Animation respects reduced-motion preferences. All metrics are taken from the existing authenticated model at page load. The chart counts only the latest available 20 incidents falling inside the seven-day window; it is not a complete incident history. Refresh updates the snapshot. The animated radar is decorative, not a real-time scan.
+
+The update changes only the dashboard UI, its tests, and README. It does not change owner authentication, session/CSRF checks, Discord bot behavior, music node configuration, packages, database schema, or Railway variables. No new service, dependency, external asset, or API key is required. The current Lavalink connection problem is separate and is not repaired by this UI update.
+
+### Installation
+
+In a fresh Termux session, with the ZIP in Downloads:
+
+```bash
+unzip -o ~/storage/downloads/UNHEALING-dashboard-v3.zip -d ~/music-restore && proot-distro login debian --bind "$HOME/music-restore:/mnt/music-restore" -- node /mnt/music-restore/Apply-Dashboard-V3.mjs
+```
+
+The installer requires GitHub CLI logged in as `kok1nee` and Node 20+. It reuses a clean prior repository with matching dependencies when possible, fetches main, checks both original Dashboard V2 file hashes, applies the changes, builds, typechecks, runs tests, commits and pushes a review branch. It does not push to main. Merge only the printed pull request after successful tests. Railway deploys from main. Use `/unhealing admin web` for a new private code; existing owner sessions expire on restart. No domain or environment changes are needed.
+
+### Validation
+
+Six targeted TypeScript UI tests passed locally, including escaping, CSRF form preservation, routing, typed fields and actual incident buckets. Browser rendering and horizontal overflow checks passed at 1440 and 390 CSS pixels for overview, security and login; security forms and login form remained present. Preview values are demonstration data. Full repository build and test suite are run by the installer, and production deployment and login remain to be verified.
