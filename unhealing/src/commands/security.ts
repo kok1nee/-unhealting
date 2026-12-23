@@ -34,7 +34,7 @@ export const security: Module = {
       const e = embed('Security status', `Protection **${yn(x.enabled)}** · Lockdown **${s.lockdownUntil ? `until <t:${Math.floor(s.lockdownUntil.getTime() / 1000)}:R>` : 'off'}**`).addFields(
         { name: 'Raid', value: `${x.raidJoinCount} joins / ${x.raidJoinWindowSec}s\nAuto-lockdown ${yn(x.autoLockdown)} (${x.lockdownMinutes}m)`, inline: true },
         { name: 'Messages', value: `Mentions are never punished\nSpam ${x.spamCount}/${x.spamWindowSec}s\nRepeats ${x.repeatCount}\nLinks ${yn(x.blockLinks)}`, inline: true },
-        { name: 'Anti-nuke', value: `Channels ${x.nukeChannelDeletes} · Roles ${x.nukeRoleDeletes}\nBans ${x.nukeBans} · Webhooks ${x.nukeWebhooks}\nper ${x.nukeWindowSec}s · response **${x.punishNukers}**`, inline: true },
+        { name: 'Anti-nuke', value: `Channels ${x.nukeChannelDeletes} / ${x.channelDeleteWindowSec}s\nRoles ${x.nukeRoleDeletes} · Bans/kicks ${x.nukeBans} · Webhooks ${x.nukeWebhooks} / ${x.nukeWindowSec}s\nResponse **${x.punishNukers === 'strip' ? 'strip + 28d timeout' : x.punishNukers}**`, inline: true },
         { name: 'Log channel', value: s.secLogChannel ? `<#${s.secLogChannel}>` : 'not set', inline: true },
       ).setDescription(`Protection **${yn(x.enabled)}**. Change values with \`/unhealing admin set\`.`);
       await i.reply({ embeds: [e], flags: ephemeral });
@@ -46,7 +46,7 @@ export const security: Module = {
       await i.editReply({ embeds: [embed('Lockdown', res, 'warn')] });
     },
     async unlock(i) {
-      requireAdmin(i);
+      requireOwner(i);
       await i.deferReply({ flags: ephemeral });
       const n = await unlock(i.guild, `unlock by ${i.user.tag}`);
       await i.editReply({ embeds: [embed('Unlock', n < 0 ? 'No lockdown is active.' : `Restored ${n} channels.`)] });
@@ -73,7 +73,7 @@ export const security: Module = {
       await i.reply({ embeds: [e], flags: ephemeral });
     },
     async logchannel(i) {
-      requirePerm(i, P.ManageGuild);
+      requireOwner(i);
       const ch = i.options.getChannel('channel', true);
       if (!ch.isTextBased()) throw new UserError('Choose a text channel.');
       await setChannels(i.guildId, { secLogChannel: ch.id });

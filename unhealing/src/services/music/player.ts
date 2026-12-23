@@ -5,7 +5,8 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Events, Gate
 import { embed } from '../../theme.js';
 import { UserError } from '../../utils/errors.js';
 import { log } from '../../utils/logger.js';
-import { configuredNodes, duration, normalizeQuery, queueRoom } from './options.js';
+import { configuredNodes, duration, normalizeQuery, queueRoom, type MusicNode } from './options.js';
+import { cleanNodeName, musicErrorReason } from '../guardian-core.js';
 import type { Ctx } from '../../commands/util.js';
 
 // Riffy 1.0.12 is the same backend used by the previous bot. Keep its boundary isolated.
@@ -17,6 +18,14 @@ interface Player { guildId: string; voiceChannel: string; textChannel: string; c
 interface Engine { players: Map<string,Player>; nodeMap: Map<string,{connected:boolean}>; init(id:string): unknown; on(event:string,handler:(...args:any[])=>void): unknown; updateVoiceState(packet:unknown): unknown; createConnection(o:{guildId:string;voiceChannel:string;textChannel:string;deaf:boolean}): Player; resolve(o:{query:string;requester:User}): Promise<{loadType:string;tracks?:Track[];playlistInfo?:{name?:string}}> }
 interface Session { id:string; player:Player; guild:Guild; textId:string; volume:number; loop:Loop; stay:boolean; autoplay:boolean; autoPaused:boolean; idle?:ReturnType<typeof setTimeout>; panel?:Message; update?:ReturnType<typeof setInterval>; closing:boolean }
 const engines = new WeakMap<Client,Engine>();
+export function musicStatus(client:Client){const e=engines.get(client);return {total:e?.nodeMap.size??0,connected:e?[...e.nodeMap.values()].filter(n=>n.connected).length:0};}
+async function probeNode(n:MusicNode){
+  try {
+    const response=await fetch((n.secure?'https://':'http://')+n.host+':'+n.port+'/v4/info',{headers:{Authorization:n.password},redirect:'error',signal:AbortSignal.timeout(8000)});
+    log.info('music REST probe',{node:cleanNodeName(n),status:response.status,ok:response.ok});
+    await response.body?.cancel().catch(()=>undefined);
+  } catch(err){log.warn('music REST probe failed',{node:cleanNodeName(n),reason:musicErrorReason(err)});}
+}
 const sessions = new Map<string,Session>();
 const locks = new Map<string,Promise<unknown>>();
 const delays = (ms:number) => new Promise<void>(r=>setTimeout(r,ms));
@@ -77,9 +86,9 @@ async function refresh(s:Session, create=false) {
   if(ch?.isTextBased()&&'send' in ch) s.panel=await ch.send(payload);
 }
 function registerPlayerEvents(client:Client,e:Engine) {
-  e.on('nodeConnect',()=>log.info('music node connected'));
-  e.on('nodeError',()=>log.warn('music node error'));
-  e.on('nodeDisconnect',()=>log.warn('music node disconnected'));
+  e.on('nodeConnect',(node)=>log.info('music node connected',{node:cleanNodeName(node)}));
+  e.on('nodeError',(node,err)=>log.warn('music node error',{node:cleanNodeName(node),reason:musicErrorReason(err??node)}));
+  e.on('nodeDisconnect',(node)=>log.warn('music node disconnected',{node:cleanNodeName(node)}));
   e.on('playerError',()=>log.warn('music player error'));
   e.on('error',()=>log.warn('music backend error'));
   e.on('trackError',()=>log.warn('music track failed'));
@@ -109,6 +118,7 @@ export function initMusic(client:Client) {
     engines.set(client,e); registerPlayerEvents(client,e);
     client.on('raw',packet=>{if(packet.t===GatewayDispatchEvents.VoiceStateUpdate||packet.t===GatewayDispatchEvents.VoiceServerUpdate)safe('gateway',()=>e.updateVoiceState(packet));});
     log.info('music configured',{nodes:nodes.length});
+    for(const node of nodes) void probeNode(node);
   }catch{log.warn('music initialization failed; other systems remain available');}
 }
 export function musicReady(client:Client) {const e=engines.get(client);if(e&&client.user)safe('ready',()=>e.init(client.user!.id));}

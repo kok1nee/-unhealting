@@ -26,15 +26,9 @@ export function registerEvents(client: Client) {
     await awardMessageXp(m);
   }));
   client.on(Events.GuildMemberAdd, safe('memberAdd', async (m) => { await sec.onMemberJoin(m); await cm.handleJoin(m); }));
-  client.on(Events.GuildMemberRemove, safe('memberRemove', async (m) => {
-    await cm.handleLeave(m);
-    await sec.onBanOrKick(m.guild, m.id, 'kick');
-  }));
-  client.on(Events.GuildBanAdd, safe('banAdd', (b) => sec.onBanOrKick(b.guild, b.user.id, 'ban')));
-  client.on(Events.ChannelDelete, safe('channelDelete', async (c) => { if (!c.isDMBased()) await sec.onChannelDelete(c.guild, c.id, c.name); }));
-  client.on(Events.GuildRoleDelete, safe('roleDelete', (r) => sec.onRoleDelete(r.guild, r.id, r.name)));
+  client.on(Events.GuildMemberRemove, safe('memberRemove', async (m) => { await cm.handleLeave(m); }));
+  client.on(Events.GuildAuditLogEntryCreate, safe('destructiveAudit', (entry,g) => sec.onDestructiveAudit(entry,g)));
   client.on(Events.GuildRoleUpdate, safe('roleUpdate', (o, n) => sec.onRoleUpdate(n.guild, o, n)));
-  client.on(Events.WebhooksUpdate, safe('webhooks', async (ch) => { if ('guild' in ch) await sec.onWebhookUpdate(ch.guild, ch.id); }));
   client.on(Events.GuildMemberUpdate, safe('memberUpdate', async (o, n) => {
     const added = n.roles.cache.filter((r) => !o.roles.cache.has(r.id));
     if (added.size) await sec.onMemberRoleAdd(n.guild, n, [...added.values()]);
