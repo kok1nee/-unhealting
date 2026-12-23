@@ -1,5 +1,6 @@
 import { UserError } from '../../utils/errors.js';
 import { musicShortcut } from '../../services/music/options.js';
+import { socialShortcut } from '../../services/social-core.js';
 
 /** Text command prefixes. Matching is case-insensitive; a space after the prefix is optional. */
 export const PREFIXES = ['lowkey!', 'unhealing!'] as const;
@@ -54,7 +55,7 @@ export function usage(group: string, sub: SubDef): string {
  * A string option that is the last unfilled option takes the rest of the line.
  */
 export function parseCommand(rest: string, groups: GroupDef[]): Resolved {
-  const tokens = tokenize(musicShortcut(rest));
+  const tokens = tokenize(socialShortcut(musicShortcut(rest)));
   const group = groups.find((g) => g.name === tokens[0]?.text.toLowerCase());
   if (!group) throw new UserError(tokens[0] ? `Unknown group \`${tokens[0].text}\`.` : 'Specify a command.');
   const sub = (group.options ?? []).find((s) => s.name === tokens[1]?.text.toLowerCase());

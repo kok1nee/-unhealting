@@ -108,3 +108,33 @@ Existing Railway `LAVALINK_NODES` JSON or `LAVALINK_HOST`, `LAVALINK_PORT`, `LAV
 ### Deployment and smoke test
 
 Keep Railway's existing source (`kok1nee/-unhealting`, branch `main`, root `/unhealing`) and `DATABASE_URL` unchanged. Give the bot Connect and Speak permission in a regular voice channel. Confirm `database ready`, `ready`, `commands registered`, and `music node connected` in runtime logs. Join a voice channel and try `/lowkey play` with a song name, `/unhealing music nowplaying`, `/unhealing music queue`, pause/resume/skip, and leave. Test `/unhealing security status` to verify the existing systems are unaffected. A working Lavalink node and live Discord credentials are required to test real audio. Do not run the bot locally with its production token.
+
+## Animated social interactions
+
+Supported actions: hug, kiss, cuddle, pat, slap, poke, bite, handhold.
+
+- Text: `lowkey!hug @user`, `unhealing!cuddle @user`, `lowkey!interaction pat @user`.
+- Slash: `/unhealing interaction hug`, `/lowkey hug`, `/interaction hug`.
+- The old `/lowkey play` and all music subcommands remain. Only hug, kiss and cuddle are added to the legacy slash command; all eight actions are available under `/interaction` or `/unhealing interaction`.
+- The user option is optional: without one the command targets the caller. Text commands accept a Discord user mention or numeric user ID.
+- A category-matched animated image from the nekos.best v2 API appears **inside** the interaction embed. Images are cached, URLs validated against the provider's HTTPS domain and category, and responses are acknowledged before fetching. A bundled original animated GIF is attached if the provider has no usable result. No API key is required. External requests include the action only, not Discord user IDs, names or message content. Availability and content of third-party anime GIFs depend on the provider.
+- An actor-only Another GIF button changes the GIF without pinging or messaging the target. Each caller is limited to 4 social interactions per 10 seconds. All replies disable mention notifications.
+
+### DMs and installing to a personal Discord account
+
+The three command families register globally even when DEV_GUILD_ID is set (guild commands are also mirrored in that test server). `/interaction` and the social portions of `/unhealing` and `/lowkey` work in direct messages with the bot. Text prefixes work in servers where the bot can read messages, and in direct messages to the bot. The bot cannot read private conversations between other people.
+
+To make `/interaction` available as a personal app in DMs/group DMs with other people:
+
+1. Open Discord Developer Portal: https://discord.com/developers/applications
+2. Select the existing UNHEALING application, then **Installation**.
+3. Enable **User Install** as well as the existing **Guild Install**. Select **applications.commands** for User Install, keep existing Guild Install settings. Save changes.
+4. Use the app's install link and choose **Add to My Apps** / **Add to my account**. Do not remove the bot from your server.
+5. Redeploy or restart the existing UNHEALING service once so it detects User Install and registers the appropriate contexts. Confirm logs say `commands registered` with `userInstall: true`.
+6. Try `/interaction hug` in a private conversation. Discord may need to refresh the command list.
+
+Only the dedicated `/interaction` command supports personal installs. Moderation, security, economy, tickets, and music still require a cached server; DM invocations of these commands are refused. A guild-installed command may be visible in the bot's DMs because Discord contexts apply to the entire top-level slash command, not individual groups/subcommands.
+
+### Safety and verification
+
+No new dependencies or database schema changes. Build, typecheck and all available tests run before the installer pushes a review branch. Database integration tests deliberately point to a local unavailable test endpoint, not production. Live Discord permission, DM and GIF playback checks must be done after deploying.
