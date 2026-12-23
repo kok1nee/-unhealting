@@ -1,9 +1,10 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P, type GuildMember, type GuildTextBasedChannel, type PartialGuildMember, type TextChannel } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ChannelType, PermissionFlagsBits as P, type GuildMember, type GuildTextBasedChannel, type PartialGuildMember, type TextChannel } from 'discord.js';
 import { prisma } from '../db.js';
 import { getSettings } from '../config/settings.js';
 import { embed } from '../theme.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
+import { DEFAULT_TICKET_CHOICES, ticketChoiceOptions } from './ticket-options.js';
 
 // ---------------- welcome / goodbye ----------------
 
@@ -43,8 +44,8 @@ export async function verify(member: GuildMember) {
 
 // ---------------- tickets ----------------
 
-export const ticketPanelRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('tk:open').setLabel('Open ticket').setStyle(ButtonStyle.Secondary));
+export const ticketPanelRow = (choices: readonly string[] = DEFAULT_TICKET_CHOICES) => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('Choose a category...').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
 export const ticketControlRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
   new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setStyle(ButtonStyle.Secondary),
   new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setStyle(ButtonStyle.Danger));
@@ -54,9 +55,11 @@ export async function isTicketStaff(member: GuildMember): Promise<boolean> {
   return member.permissions.has(P.ManageChannels) || !!(s.staffRoleId && member.roles.cache.has(s.staffRoleId));
 }
 
-export async function openTicket(member: GuildMember, subject: string) {
+export async function openTicket(member: GuildMember, subject: string, requireChoice = false) {
   const guild = member.guild;
   const s = (await getSettings(guild.id)).tickets;
+  if (requireChoice && !s.choices.includes(subject)) throw new UserError('This ticket panel is outdated. Use the newest panel.');
+  if (!s.staffRoleId || s.staffRoleId === guild.id || !guild.roles.cache.has(s.staffRoleId)) throw new UserError('Ticket staff role is not configured correctly. Ask an admin to update ticket setup.');
   const open = await prisma.ticket.count({ where: { guildId: guild.id, openerId: member.id, status: 'OPEN' } });
   if (open >= s.maxOpenPerUser) throw new UserError('You already have the maximum number of open tickets.');
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -76,7 +79,7 @@ export async function openTicket(member: GuildMember, subject: string) {
         permissionOverwrites: overwrites, topic: `Ticket #${number} · opener ${member.id}`,
       }).catch(async (e) => { await prisma.ticket.delete({ where: { id: ticket.id } }); throw e; });
       await prisma.ticket.update({ where: { id: ticket.id }, data: { channelId: ch.id } });
-      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [embed(`Ticket #${number}`, subject || 'Describe your issue and staff will respond.')], components: [ticketControlRow()],
+      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [embed(`Ticket #${number}`, subject ? '**Category:** ' + subject + '\n\nDescribe your issue and staff will respond.' : 'Describe your issue and staff will respond.')], components: [ticketControlRow()],
         allowedMentions: { users: [member.id], roles: s.staffRoleId ? [s.staffRoleId] : [] } });
       return { ticket, channel: ch };
     } catch (e: any) { if (e?.code !== 'P2002') throw e; }

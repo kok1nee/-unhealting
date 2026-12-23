@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '../db.js';
+import { DEFAULT_TICKET_CHOICES, DEFAULT_TICKET_TITLE, DEFAULT_TICKET_MESSAGE, validTicketChoices } from '../services/ticket-options.js';
 
 const n = (d: number, min = 0, max = 1_000_000_000) => z.number().int().min(min).max(max).default(d);
 const id = z.string().regex(/^\d{15,25}$/).nullable().default(null);
@@ -80,6 +81,9 @@ export const ticketsSchema = z.object({
   staffRoleId: id,
   transcripts: z.boolean().default(true),
   maxOpenPerUser: n(1, 1, 10),
+  panelTitle: z.string().trim().min(1).max(200).default(DEFAULT_TICKET_TITLE),
+  panelMessage: z.string().trim().min(1).max(1500).default(DEFAULT_TICKET_MESSAGE),
+  choices: z.array(z.string().trim().min(1).max(80)).refine(validTicketChoices, 'Choose 1–10 distinct ticket labels.').default([...DEFAULT_TICKET_CHOICES]),
 });
 
 export const schemas = {

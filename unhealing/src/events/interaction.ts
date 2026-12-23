@@ -62,6 +62,11 @@ export async function onInteraction(i: Interaction) {
           await cm.closeTicket(i.channel as never, i.member);
         }
       }
+    } else if (i.isStringSelectMenu() && i.customId === 'tk:select') {
+      if (!(await claimEvent(`ix:${i.id}`))) return;
+      await i.deferReply({ flags: MessageFlags.Ephemeral });
+      const { channel } = await cm.openTicket(i.member, i.values[0] ?? '', true);
+      await i.editReply({ content: `Your ticket: ${channel}` });
     } else if (i.isStringSelectMenu() && i.customId === 'dash:section') {
       await handleDashSelect(i);
     }
