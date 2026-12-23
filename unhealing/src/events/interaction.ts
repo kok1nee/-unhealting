@@ -4,6 +4,8 @@ import { claimEvent } from '../services/dedupe.js';
 import { handleBlackjackButton } from '../commands/economy.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { musicButton } from '../services/music/player.js';
+import { runSocialSlash, handleSocialButton } from '../services/social.js';
+import { slashSocialAction } from '../services/social-core.js';
 import { UserError } from '../utils/errors.js';
 import { allow } from '../utils/rateLimit.js';
 import { embed } from '../theme.js';
@@ -21,8 +23,15 @@ async function fail(i: Interaction, e: unknown) {
 
 export async function onInteraction(i: Interaction) {
   try {
+    // Route only harmless social commands before the cached-guild guard.
+    if (i.isChatInputCommand()) {
+      const action = slashSocialAction(i.commandName, i.options.getSubcommandGroup(false), i.options.getSubcommand(false));
+      if (action) { await runSocialSlash(i, action); return; }
+    } else if (i.isButton() && i.customId.startsWith('social:')) {
+      await handleSocialButton(i); return;
+    }
     if (!i.inCachedGuild()) {
-      if (i.isRepliable()) await i.reply({ content: 'UNHEALING works inside servers only.', flags: MessageFlags.Ephemeral });
+      if (i.isRepliable()) await i.reply({ content: 'That command requires a server. Try /interaction hug, kiss or cuddle in DMs.', flags: MessageFlags.Ephemeral });
       return;
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');

@@ -1,4 +1,5 @@
-import { SlashCommandBuilder, type SlashCommandSubcommandBuilder, type SlashCommandSubcommandGroupBuilder } from 'discord.js';
+import { ApplicationIntegrationType, InteractionContextType, SlashCommandBuilder, type SlashCommandSubcommandBuilder, type SlashCommandSubcommandGroupBuilder } from 'discord.js';
+import { addLegacySocialCommands } from './social.js';
 import { runMusic } from '../services/music/player.js';
 import { musicActions } from '../services/music/options.js';
 import type { Module, Handler } from './util.js';
@@ -22,4 +23,4 @@ function define(name:typeof musicActions[number], c:SlashCommandSubcommandBuilde
 }
 export const music:Module={name:'music',build(g:SlashCommandSubcommandGroupBuilder){g.setName('music').setDescription('Music player and voice controls');for(const a of musicActions)g.addSubcommand(c=>define(a,c));return g;},handlers:Object.fromEntries(musicActions.map(a=>[a,((i)=>runMusic(i,a)) as Handler]))};
 // Preserve the original LOWKEY music command syntax as a compatibility alias.
-export function buildLegacyMusicCommand(){const c=new SlashCommandBuilder().setName('lowkey').setDescription('LOWKEY music commands — powered by UNHEALING').setDMPermission(false);for(const a of musicActions)c.addSubcommand(s=>define(a,s));return c;}
+export function buildLegacyMusicCommand(){const c=new SlashCommandBuilder().setName('lowkey').setDescription('LOWKEY music and social commands — powered by UNHEALING').setIntegrationTypes(ApplicationIntegrationType.GuildInstall).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM);for(const a of musicActions)c.addSubcommand(s=>define(a,s));return addLegacySocialCommands(c);}

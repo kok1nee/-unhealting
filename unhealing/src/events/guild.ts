@@ -1,6 +1,7 @@
 import { AuditLogEvent, Events, type Client } from 'discord.js';
 import { onInteraction } from './interaction.js';
 import { handlePrefixMessage } from '../commands/prefix/handler.js';
+import { handleSocialMessage } from '../services/social.js';
 import { awardMessageXp } from '../services/leveling.js';
 import * as sec from '../services/security.js';
 import * as cm from '../services/community.js';
@@ -13,6 +14,13 @@ const safe = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<unknow
 export function registerEvents(client: Client) {
   client.on(Events.InteractionCreate, (i) => void onInteraction(i));
   client.on(Events.MessageCreate, safe('messageCreate', async (m) => {
+    if (await handleSocialMessage(m)) return;
+    if (!m.inGuild()) {
+      if (!m.author.bot && !m.webhookId && /^(?:lowkey!|unhealing!)/i.test(m.content.trim())) {
+        await m.reply({ content: 'That command requires a server. Try lowkey!hug, lowkey!kiss or lowkey!cuddle.', allowedMentions: { parse: [], repliedUser: false } });
+      }
+      return;
+    }
     if (await handlePrefixMessage(m)) return;
     if (await sec.inspectMessage(m)) return;
     await awardMessageXp(m);

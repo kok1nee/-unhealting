@@ -18,7 +18,7 @@ test('both slash routes register every music handler, without losing other group
   const alias=buildLegacyMusicCommand().toJSON();
   assert.equal(alias.name,'lowkey');
   assert.deepEqual(primary.options?.map(s=>s.name),[...musicActions]);
-  assert.deepEqual(alias.options?.map(s=>s.name),[...musicActions]);
+  assert.deepEqual(alias.options?.map(s=>s.name),[...musicActions,'hug','kiss','cuddle']);
   for(const a of musicActions)assert.equal(typeof findHandler('music',a),'function');
   assert.equal(parseCommand('play song name',groups).raw.get('query'),'song name');
 });

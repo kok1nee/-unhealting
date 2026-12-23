@@ -1,9 +1,10 @@
 import 'dotenv/config';
-import { Client, Events, GatewayIntentBits, Partials, REST, Routes, ActivityType } from 'discord.js';
+import { ApplicationIntegrationType, Client, Events, GatewayIntentBits, Partials, REST, Routes, ActivityType } from 'discord.js';
 import { loadEnv } from './config/env.js';
 import { prisma } from './db.js';
 import { buildCommand } from './commands/index.js';
 import { buildLegacyMusicCommand } from './commands/music.js';
+import { buildSocialCommand } from './commands/social.js';
 import { initMusic, musicReady, stopMusic } from './services/music/player.js';
 import { registerEvents } from './events/guild.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
@@ -26,8 +27,8 @@ async function main() {
   log.info('database ready');
 
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
-    partials: [Partials.GuildMember],
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
+    partials: [Partials.GuildMember, Partials.Channel],
     allowedMentions: { parse: [] },
   });
   registerEvents(client);
@@ -41,10 +42,29 @@ async function main() {
     c.user.setPresence({ activities: [{ name: TAGLINE, type: ActivityType.Watching }] });
     try {
       const rest = new REST().setToken(env.DISCORD_TOKEN);
-      const body = [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON()];
-      if (env.DEV_GUILD_ID) await rest.put(Routes.applicationGuildCommands(env.DISCORD_CLIENT_ID, env.DEV_GUILD_ID), { body });
-      else await rest.put(Routes.applicationCommands(env.DISCORD_CLIENT_ID), { body });
-      log.info('commands registered', { scope: env.DEV_GUILD_ID ? 'guild' : 'global' });
+      // DM commands must be global. Detect User Install support rather than assuming the portal is configured.
+      let userInstall = false;
+      try {
+        const application = await c.application.fetch();
+        userInstall = Object.hasOwn(application.integrationTypesConfig ?? {}, ApplicationIntegrationType.UserInstall);
+      } catch { log.warn('Could not check User Install; bot-DM commands remain available'); }
+      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON()];
+      let body = makeBody(userInstall);
+      try {
+        await rest.put(Routes.applicationCommands(env.DISCORD_CLIENT_ID), { body });
+      } catch (err) {
+        if (!userInstall) throw err;
+        log.warn('User Install command registration failed; retrying with guild and bot-DM contexts');
+        userInstall = false;
+        body = makeBody(false);
+        await rest.put(Routes.applicationCommands(env.DISCORD_CLIENT_ID), { body });
+      }
+      if (env.DEV_GUILD_ID) {
+        // Mirror commands for fast guild testing; these fields are global-only.
+        const guildBody = body.map(({ contexts: _contexts, integration_types: _types, dm_permission: _dm, ...command }) => command);
+        await rest.put(Routes.applicationGuildCommands(env.DISCORD_CLIENT_ID, env.DEV_GUILD_ID), { body: guildBody });
+      }
+      log.info('commands registered', { scope: env.DEV_GUILD_ID ? 'global + guild' : 'global', userInstall });
     } catch (err) { log.error('command registration failed', { err }); }
     await startScheduler(c);
   });
