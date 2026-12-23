@@ -192,3 +192,19 @@ Official references: https://lavalink.dev/getting-started/docker/ ; https://lava
 ### Verification
 
 The four new helper tests cover deduplication, strict 20-second boundaries, owner code expiry and replay prevention, safe origin validation, HTML escaping, and redacted connection diagnostics. The installer runs the full TypeScript build, typecheck, and existing test suite before pushing a review branch. Database-dependent tests can skip when a disposable local database is unavailable. Live Discord enforcement, login, and playback require testing on your deployment. The installer stops if source anchors changed, compilation fails, or GitHub authentication is missing. It never pushes straight to main.
+
+## Dashboard V2
+
+Responsive desktop sidebar and compact phone menu, separate overview/security/incidents/music/moderation/welcome/economy/casino/leveling/tickets pages, field-level editable settings, CSS transitions and motion with reduced-motion support. Overview data comes from the existing bot and database at page load; refresh to update. This is not a live-streaming dashboard. The music page displays connection status and does not change Lavalink configuration or fix unavailable nodes.
+
+No new npm packages, database changes, Discord commands, hosting services or permissions. Owner-only login via `/unhealing admin web`, the existing HTTPS domain and DASHBOARD_URL remain unchanged. The same-origin referrer policy login fix, one-time codes, secure cookies, origin and CSRF validation, existing server-side Zod validation, and escaped user content are retained. Sessions are lost during deployment; generate a fresh code after updating.
+
+Mobile installation (native Termux shell, outside Debian):
+
+```bash
+unzip -o ~/storage/downloads/UNHEALING-dashboard-v2.zip -d ~/music-restore && proot-distro login debian --bind "$HOME/music-restore:/mnt/music-restore" -- node /mnt/music-restore/Apply-Dashboard-Update.mjs
+```
+
+Open the compare link printed by the installer, create and merge the pull request, then confirm Railway deployment is active. Open your usual dashboard URL. No domain or variable changes are necessary. The installer uses the latest main branch, refuses unexpected dashboard source changes, reuses dependencies when the lock matches, runs the build/typecheck/tests, and pushes only a review branch. Database-dependent tests may skip when the test database is unavailable.
+
+Local verification: TypeScript checked against mocked Discord/database dependencies, mock HTTP route checks for login/replay, owner authorization, secure cookie, navigation, setting validation, cross-origin rejection, CSRF and logout. Chromium rendering checked on desktop and mobile. Full production build and live server behavior still require installation and deployment. Preview screenshots contain demonstration data.
