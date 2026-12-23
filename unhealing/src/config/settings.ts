@@ -15,6 +15,7 @@ export const securitySchema = z.object({
   blockLinks: z.boolean().default(true),
   linkDenylist: z.array(z.string().max(100)).max(100).default([]),
   nukeChannelDeletes: n(3, 1, 50),
+  channelDeleteWindowSec: n(20, 5, 600),
   nukeRoleDeletes: n(3, 1, 50),
   nukeBans: n(4, 1, 50),
   nukeWebhooks: n(3, 1, 50),

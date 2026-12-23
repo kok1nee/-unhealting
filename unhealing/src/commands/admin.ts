@@ -3,7 +3,8 @@ import { ZodError } from 'zod';
 import { embed } from '../theme.js';
 import { getSettings, schemas, setChannels, updateSection, type SectionName } from '../config/settings.js';
 import { UserError } from '../utils/errors.js';
-import { type Module, requireAdmin, requirePerm, P, ephemeral } from './util.js';
+import { type Module, requireAdmin, requireOwner, requirePerm, P, ephemeral } from './util.js';
+import { issueDashboardCode } from '../services/dashboard.js';
 
 const SECTIONS = Object.keys(schemas) as SectionName[];
 const sectionOpt = (o: any) => o.setName('section').setDescription('Settings section').setRequired(true).addChoices(...SECTIONS.map((s) => ({ name: s, value: s })));
@@ -39,6 +40,7 @@ export async function handleDashSelect(i: StringSelectMenuInteraction<'cached'>)
 export async function handleDashButton(i: ButtonInteraction<'cached'>) {
   requireAdmin(i);
   const section = i.customId.split(':')[2] as SectionName;
+  if (section === 'security') requireOwner(i as unknown as import('./util.js').Ctx);
   if (!SECTIONS.includes(section) || !hasEnabled(section)) throw new UserError('Nothing to toggle.');
   const cur = (await getSettings(i.guildId))[section] as { enabled: boolean };
   await updateSection(i.guildId, section, { enabled: !cur.enabled });
@@ -49,6 +51,7 @@ export const admin: Module = {
   name: 'admin',
   build: (g) => g.setName('admin').setDescription('Administrator dashboard')
     .addSubcommand((c) => c.setName('dashboard').setDescription('Interactive settings dashboard'))
+    .addSubcommand((c) => c.setName('web').setDescription('Open the private owner web dashboard'))
     .addSubcommand((c) => c.setName('set').setDescription('Change a setting (validated)').addStringOption(sectionOpt)
       .addStringOption((o) => o.setName('key').setDescription('Setting name, see dashboard').setRequired(true).setMaxLength(40))
       .addStringOption((o) => o.setName('value').setDescription('Value: number, true/false, text, #channel, @role, none').setRequired(true).setMaxLength(1500)))
@@ -56,6 +59,12 @@ export const admin: Module = {
       .addStringOption((o) => o.setName('type').setDescription('Log type').setRequired(true).addChoices({ name: 'moderation', value: 'modLogChannel' }, { name: 'security', value: 'secLogChannel' }, { name: 'general (tickets)', value: 'logChannel' }))
       .addChannelOption((o) => o.setName('channel').setDescription('Text channel').setRequired(true))),
   handlers: {
+    async web(i) {
+      requireOwner(i);
+      if ('isPrefix' in i) throw new UserError('Use /unhealing admin web to receive a private one-time code.');
+      const access = issueDashboardCode(i.guild,i.user.id);
+      await i.reply({embeds:[embed('Owner web dashboard', 'Open '+access.url+'\n\nPrivate one-time code: \x60'+access.code+'\x60\nExpires in 5 minutes. Never share this code.')],flags:ephemeral});
+    },
     async dashboard(i) {
       requireAdmin(i);
       if ('isPrefix' in i) throw new UserError('The dashboard uses private buttons and menus: run /unhealing admin dashboard.');
@@ -64,6 +73,8 @@ export const admin: Module = {
     async set(i) {
       requireAdmin(i);
       const section = i.options.getString('section', true) as SectionName;
+      if (section === 'security') requireOwner(i);
+      if (!SECTIONS.includes(section)) throw new UserError('Unknown settings section.');
       const key = i.options.getString('key', true);
       if (!(key in (schemas[section] as any).shape)) throw new UserError(`Unknown key \`${key}\` for ${section}. Keys: ${Object.keys((schemas[section] as any).shape).join(', ')}`);
       try {
@@ -76,6 +87,7 @@ export const admin: Module = {
     },
     async logs(i) {
       requirePerm(i, P.ManageGuild);
+      if (i.options.getString('type', true) === 'secLogChannel') requireOwner(i);
       const ch = i.options.getChannel('channel', true);
       if (!ch.isTextBased()) throw new UserError('Choose a text channel.');
       await setChannels(i.guildId, { [i.options.getString('type', true)]: ch.id });

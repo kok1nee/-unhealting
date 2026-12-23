@@ -138,3 +138,57 @@ Only the dedicated `/interaction` command supports personal installs. Moderation
 ### Safety and verification
 
 No new dependencies or database schema changes. Build, typecheck and all available tests run before the installer pushes a review branch. Database integration tests deliberately point to a local unavailable test endpoint, not production. Live Discord permission, DM and GIF playback checks must be done after deploying.
+
+
+## Guardian update: confirmed anti-nuke, owner web dashboard, music diagnostics
+
+This update targets `kok1nee/-unhealting`, the **unhealing/** TypeScript service on main after the social update. It preserves the music and social commands and does not change the package lock, Prisma schema, migrations or DATABASE_URL. Use one bot replica for in-memory audit counters and dashboard sessions.
+
+### Anti-nuke
+
+- Channel deletes: default three distinct target channels from the same untrusted executor, with audit timestamps spanning strictly less than 20 seconds. Set `security.nukeChannelDeletes` and `security.channelDeleteWindowSec` in the admin settings if already customized.
+- Role deletions, bans/kicks and webhook creations also use the actual audit-log gateway entry ID, target and executor, rather than matching an unrelated recent entry. Their existing thresholds and `nukeWindowSec` remain configurable.
+- The existing `strip` mode removes dangerous editable roles first, attempts the maximum Discord timeout (28 days), and removes remaining editable roles. `none`, `kick`, `ban`, trust exceptions, alert/lockdown settings remain available. Failed actions are reported, not described as successful. Owners, the bot and explicitly trusted users are exempt. Managed roles, @everyone and roles beyond the bot's hierarchy cannot be removed. Timeout may fail for administrators with remaining privileged roles, bots, or missing permissions. The bot cannot recover deleted messages or original IDs. Backups and owner-confirmed decisions remain necessary.
+- Audit-log delivery requires View Audit Log permission and the GuildModeration gateway intent. Counters are in memory; restarts reset windows. No unverified actor is automatically punished. Mention-count rules are unchanged. Existing automatic lockdown is text-channel based; it does not stop users above the bot's role hierarchy.
+- Only the owner can change security settings, toggle protection, change the security log channel or unlock an emergency lockdown. Other existing administrator settings remain unchanged.
+
+After deploying, as server owner check `/unhealing security status`. If necessary set `/unhealing admin set section:security key:enabled value:true`, `key:nukeChannelDeletes value:3`, `key:channelDeleteWindowSec value:20`, `key:punishNukers value:strip`, `key:autoLockdown value:true`. Configure `/unhealing security logchannel` and create `/unhealing security backup` before testing. Move the bot role above staff roles and grant View Audit Log, Manage Roles, Moderate Members, Manage Channels (and any other permissions for enabled features). Do NOT test on your live channels. Test with an untrusted disposable low-ranked account and dummy channels in a separate test server; check logs for the actual punishment and any failed permissions. Do not merge the older Phase 2 PR blindly: it may conflict with this update.
+
+### Web dashboard (same running bot, no separate web service)
+
+1. In Railway, open **-unhealting > Settings > Networking > Public Networking > Generate Domain**. Target the bot's current HTTP/health port (`PORT`). Use HTTPS. Do not generate a public domain for Lavalink or Postgres.
+2. Railway's `RAILWAY_PUBLIC_DOMAIN` is detected automatically. If needed add `DASHBOARD_URL=https://your-actual-domain.up.railway.app` (origin only, no `/dashboard` or extra path). Keep the existing healthcheck `/health` unchanged.
+3. As the Discord server owner run `/unhealing admin web`. The private response includes the actual URL and a random single-use code valid for 5 minutes. Open the link and enter the code on the page; do not send it to anyone. This is Discord-command authentication, not OAuth. Sessions expire in 1 hour and are lost on redeploy. All forms use origin/CSRF checks and validated settings. The website exposes no server settings or incidents without an owner session. The dashboard shows connected music nodes, member count, protection thresholds, permissions, lockdown status, trusted-user count, backup status, recent incidents and configuration sections. It does not offer web-based bans, restore, or other destructive commands.
+
+### Music recovery
+
+The current error means Riffy has no connected Lavalink node; it is not a missing command or Prisma error. This update adds node-specific REST probes to `/v4/info` and classified connection errors without printing passwords. Check Railway logs with filter `music` at `LOG_LEVEL=info`. REST 200 means authentication and HTTP worked, but does NOT guarantee WebSocket or voice playback. 401/403 suggests authentication or access rejection; DNS/TLS/timeout indicates reachability; WebSocket errors with REST 200 need further investigation. Public node availability can change. No public server is guaranteed. First verify Railway trial network access at https://railway.com/verify if the account is limited. No new public nodes were inserted automatically.
+
+For a controlled alternative, use your own private Lavalink service. This consumes additional Railway RAM/CPU/network credits; do not create it unless you accept that cost and have sufficient resources. Railway limited-trial outbound restrictions may still prevent source/voice connections. An existing trusted Lavalink you control is also suitable.
+
+- In **zoological-embrace / production** click **New > Docker Image** and use the official image `ghcr.io/lavalink-devs/lavalink:4-alpine`. Name the new service `Lavalink`. Do not replace the bot service or create a different project. Use one replica, no public domain. Set variables on **Lavalink**:
+  - `SERVER_PORT=2333`
+  - `SERVER_ADDRESS=::` (bind for Railway internal IPv6/IPv4)
+  - `LAVALINK_SERVER_PASSWORD` = a private random password (at least 32 characters; generate locally, do not post it)
+  - `JAVA_TOOL_OPTIONS=-Xms128m -Xmx384m` (starting heap cap; adjust only with resource monitoring)
+  - `LAVALINK_SERVER_SOURCES_SOUNDCLOUD=true`
+  - `LAVALINK_SERVER_SOUNDCLOUD_SEARCH_ENABLED=true`
+  - `LAVALINK_SERVER_SOURCES_YOUTUBE=false`
+  - `LAVALINK_SERVER_SOURCES_HTTP=false`
+  - `LAVALINK_SERVER_SOURCES_LOCAL=false`
+- Deploy Lavalink and verify the server starts and listens on 2333. On the **-unhealting** bot service remove or unset the previous `LAVALINK_NODES` override only when the private server is ready, because it takes precedence over `LAVALINK_HOST`. Add these bot variables (case-sensitive service name):
+  - `LAVALINK_HOST=${{Lavalink.RAILWAY_PRIVATE_DOMAIN}}`
+  - `LAVALINK_PORT=2333`
+  - `LAVALINK_PASSWORD=${{Lavalink.LAVALINK_SERVER_PASSWORD}}`
+  - `LAVALINK_SECURE=false`
+  - `LAVALINK_REST_VERSION=v4`
+  - `LAVALINK_SEARCH_PLATFORM=scsearch`
+  - `LAVALINK_USE_LEGACY_NODES=false`
+  - `LOG_LEVEL=info`
+- Deploy the bot. Look for `music REST probe` status 200 and `music node connected`, then join voice and run `lowkey!play deep end`. SoundCloud search is the initial supported source; the basic official image does not automatically support YouTube or Spotify playback. No guarantee that a specific track is available. Optional source plugins require separate setup and validation. Use music sources you are authorized to access.
+
+Official references: https://lavalink.dev/getting-started/docker/ ; https://lavalink.dev/configuration/config/environment-variables/ ; https://docs.railway.com/networking/private-networking ; https://docs.railway.com/networking/domains/working-with-domains .
+
+### Verification
+
+The four new helper tests cover deduplication, strict 20-second boundaries, owner code expiry and replay prevention, safe origin validation, HTML escaping, and redacted connection diagnostics. The installer runs the full TypeScript build, typecheck, and existing test suite before pushing a review branch. Database-dependent tests can skip when a disposable local database is unavailable. Live Discord enforcement, login, and playback require testing on your deployment. The installer stops if source anchors changed, compilation fails, or GitHub authentication is missing. It never pushes straight to main.

@@ -7,6 +7,7 @@ import { getSettings, type SecuritySettings } from '../config/settings.js';
 import { embed } from '../theme.js';
 import { log } from '../utils/logger.js';
 import { createCase, postLog } from './moderation.js';
+import { AuditBurst, MAX_TIMEOUT_MS, type AuditHit } from './guardian-core.js';
 
 // ---------------------------------------------------------------- pure helpers (unit tested)
 
@@ -54,6 +55,8 @@ export const normalizeContent = (s: string) => s.toLowerCase().replace(/\s+/g, '
 // ---------------------------------------------------------------- state
 
 const counters = new WindowCounter();
+const auditBursts = new AuditBurst();
+setInterval(() => auditBursts.sweep(), 60_000).unref();
 const cooldowns = new Map<string, number>();
 setInterval(() => { counters.sweep(); for (const [k, t] of cooldowns) if (Date.now() > t) cooldowns.delete(k); }, 60_000).unref();
 
@@ -112,7 +115,7 @@ export async function recordIncident(guild: Guild, i: { kind: string; severity: 
   const e = embed(`Security · ${i.kind}`, undefined, i.severity === 'high' ? 'danger' : 'warn').addFields(
     { name: 'Severity', value: i.severity, inline: true },
     { name: 'Responsible', value: i.actorId ? `<@${i.actorId}> (${i.actorId})${i.attributed ? '' : ' — unverified'}` : 'Unknown (not attributed)', inline: true },
-    { name: 'Response', value: i.response || 'Logged only' },
+    { name: 'Response', value: (i.response || 'Logged only').slice(0, 1024) },
     { name: 'Evidence', value: '```json\n' + JSON.stringify(i.evidence).slice(0, 900) + '\n```' },
   ).setFooter({ text: `Incident ${row.id}` }).setTimestamp();
   await postLog(guild, s.secLogChannel, e);
@@ -126,30 +129,37 @@ export async function recordIncident(guild: Guild, i: { kind: string; severity: 
 
 // ---------------------------------------------------------------- punishment of an attributed actor
 
-async function stripDangerous(guild: Guild, member: GuildMember): Promise<string[]> {
-  const me = guild.members.me!;
-  const removed: string[] = [];
-  for (const role of member.roles.cache.values()) {
-    if (role.id === guild.id || role.managed) continue;
-    if (hasDangerous(role.permissions.bitfield) && role.position < me.roles.highest.position) {
-      if (await member.roles.remove(role, 'UNHEALING: anti-nuke').then(() => true).catch(() => false)) removed.push(role.name);
-    }
-  }
-  return removed;
-}
-
 async function punishActor(guild: Guild, actorId: string, mode: SecuritySettings['punishNukers']): Promise<string> {
   if (mode === 'none') return 'Alert only (punishment disabled)';
-  const member = await guild.members.fetch(actorId).catch(() => null);
+  if (actorId === guild.ownerId || actorId === guild.client.user.id || await isTrusted(guild, actorId)) return 'Trusted actor: no action taken';
+  let member = await guild.members.fetch({user: actorId, force: true}).catch(() => null);
   if (!member) return 'Actor is no longer a member';
-  const me = guild.members.me!;
-  if (member.roles.highest.position >= me.roles.highest.position) return 'Cannot act: actor role is equal to or above the bot';
-  const parts: string[] = [];
-  const stripped = await stripDangerous(guild, member);
-  if (stripped.length) parts.push(`removed roles: ${stripped.join(', ')}`);
-  if (mode === 'kick' && await member.kick('UNHEALING anti-nuke').then(() => true).catch(() => false)) parts.push('kicked');
-  if (mode === 'ban' && await guild.members.ban(actorId, { reason: 'UNHEALING anti-nuke' }).then(() => true).catch(() => false)) parts.push('banned');
-  if (parts.length) await createCase(guild.id, { type: mode === 'ban' ? 'BAN' : mode === 'kick' ? 'KICK' : 'TIMEOUT', targetId: actorId, moderatorId: me.id, reason: 'Anti-nuke response', metadata: { parts } }).catch(() => undefined);
+  const me = guild.members.me;
+  if (!me || !member.manageable) return 'Cannot act: actor is owner, bot, or at/above bot role hierarchy';
+  const parts: string[] = [], removed: string[] = [], failed: string[] = [];
+  const roles = [...member.roles.cache.values()].filter(r => r.id !== guild.id && !r.managed && r.editable);
+  const unremovable = [...member.roles.cache.values()].filter(r => r.id !== guild.id && !roles.some(x=>x.id===r.id));
+  const remove = async (r: Role) => {
+    if (await member!.roles.remove(r, 'UNHEALING: confirmed destructive audit burst').then(() => true).catch(() => false)) removed.push(r.id);
+    else failed.push(r.id);
+  };
+  // Remove dangerous permissions first, then timeout, then strip remaining removable roles.
+  for (const r of roles.filter(r => hasDangerous(r.permissions.bitfield))) await remove(r);
+  member = await guild.members.fetch({user: actorId, force: true}).catch(() => null);
+  let timedOut = false, kicked = false, banned = false;
+  if (member && mode === 'strip') {
+    if (member.moderatable) {
+      timedOut = await member.timeout(MAX_TIMEOUT_MS, 'UNHEALING: confirmed destructive audit burst').then(() => true).catch(() => false);
+      parts.push(timedOut ? 'Timed out for 28 days' : 'Timeout failed (Discord rejected request)');
+    } else parts.push('Timeout not permitted (permissions, administrator, bot or hierarchy)');
+    for (const r of roles.filter(r => !hasDangerous(r.permissions.bitfield))) await remove(r);
+  }
+  if (member && mode === 'kick') { kicked = await member.kick('UNHEALING anti-nuke').then(() => true).catch(() => false); parts.push(kicked?'Kicked':'Kick failed'); }
+  if (member && mode === 'ban') { banned = await guild.members.ban(actorId,{reason:'UNHEALING anti-nuke'}).then(() => true).catch(() => false); parts.push(banned?'Banned':'Ban failed'); }
+  if (removed.length) parts.push('Removed role IDs: '+removed.join(', '));
+  if (failed.length) parts.push('Failed role removals: '+failed.join(', '));
+  if (unremovable.length) parts.push('Managed or uneditable roles retained: '+unremovable.length);
+  if (timedOut || kicked || banned) await createCase(guild.id,{type:banned?'BAN':kicked?'KICK':'TIMEOUT',targetId:actorId,moderatorId:me.id,reason:'Confirmed anti-nuke response',metadata:{removed,failed,timedOut}}).catch(()=>undefined);
   return parts.join('; ') || 'No permitted action available';
 }
 
@@ -159,7 +169,7 @@ type NukeKind = 'channelDelete' | 'roleDelete' | 'ban' | 'webhook';
 const nukeLimit = (s: SecuritySettings, k: NukeKind) =>
   ({ channelDelete: s.nukeChannelDeletes, roleDelete: s.nukeRoleDeletes, ban: s.nukeBans, webhook: s.nukeWebhooks })[k];
 
-export async function registerDestructive(guild: Guild, kind: NukeKind, actor: User | null, detail: object) {
+export async function registerDestructive(guild: Guild, kind: NukeKind, actor: { id: string } | null, detail: object, audit?: AuditHit) {
   const s = (await getSettings(guild.id)).security;
   if (!s.enabled) return;
   if (!actor) {
@@ -169,12 +179,28 @@ export async function registerDestructive(guild: Guild, kind: NukeKind, actor: U
     return;
   }
   if (await isTrusted(guild, actor.id)) return;
-  const n = counters.hit(`${guild.id}:${kind}:${actor.id}`, s.nukeWindowSec * 1000);
-  if (n < nukeLimit(s, kind)) return;
-  counters.reset(`${guild.id}:${kind}:${actor.id}`);
+  // Automatic punitive bursts require actual audit IDs and unique targets, never a guess from a gateway event.
+  if (!audit) return;
+  const key = guild.id+':'+kind+':'+actor.id;
+  const windowSec = kind === 'channelDelete' ? s.channelDeleteWindowSec : s.nukeWindowSec;
+  const hits = auditBursts.accept(key, audit, nukeLimit(s,kind), windowSec*1000);
+  if (!hits || onCooldown('response:'+key,20_000)) return;
   const response = [await punishActor(guild, actor.id, s.punishNukers)];
-  if (s.autoLockdown) response.push(await lockdown(guild, `Anti-nuke: ${kind} burst by ${actor.id}`, s.lockdownMinutes, true));
-  await recordIncident(guild, { kind: `nuke:${kind}`, severity: 'high', actorId: actor.id, attributed: true, evidence: { count: n, windowSec: s.nukeWindowSec, ...detail }, response: response.join(' | ') });
+  if (kind === 'webhook' && s.punishNukers !== 'none') {
+    const hooks = await guild.fetchWebhooks().catch(()=>null);
+    let removed = 0;
+    for (const hit of hits) { const hook = hooks?.get(hit.target); if(hook && await hook.delete('UNHEALING: confirmed webhook abuse').then(()=>true).catch(()=>false)) removed++; }
+    response.push('Removed '+removed+' attributed webhooks');
+  }
+  if (s.autoLockdown && !onCooldown('auto-lockdown:'+guild.id,30_000)) response.push(await lockdown(guild, 'Anti-nuke: '+kind+' burst by '+actor.id,s.lockdownMinutes,true).catch(()=> 'Lockdown failed; check permissions'));
+  await recordIncident(guild,{kind:'nuke:'+kind,severity:'high',actorId:actor.id,attributed:true,evidence:{count:hits.length,windowSec,auditIds:hits.map(x=>x.id),targets:hits.map(x=>x.target),...detail},response:response.join(' | ')});
+}
+
+/** Audit-log gateway entries are the authoritative source for destructive bursts. */
+export async function onDestructiveAudit(entry: GuildAuditLogsEntry, guild: Guild) {
+  const kind: NukeKind | undefined = entry.action === AuditLogEvent.ChannelDelete ? 'channelDelete' : entry.action === AuditLogEvent.RoleDelete ? 'roleDelete' : entry.action === AuditLogEvent.MemberBanAdd || entry.action === AuditLogEvent.MemberKick ? 'ban' : entry.action === AuditLogEvent.WebhookCreate ? 'webhook' : undefined;
+  if (!kind || !entry.executorId || !entry.targetId || !entry.id) return;
+  await registerDestructive(guild,kind,{id:entry.executorId},{auditAction:entry.action,targetId:entry.targetId},{id:entry.id,target:entry.targetId,at:entry.createdTimestamp});
 }
 
 export async function onChannelDelete(guild: Guild, channelId: string, name: string) {
