@@ -4,6 +4,7 @@ import { getSettings, updateSection } from '../config/settings.js';
 import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
 import * as cm from '../services/community.js';
+import { parseTicketChoices } from '../services/ticket-options.js';
 import { UserError } from '../utils/errors.js';
 import { type Module, requirePerm, P, ephemeral } from './util.js';
 
@@ -160,19 +161,30 @@ export const ticket: Module = {
     .addSubcommand((c) => c.setName('setup').setDescription('Configure tickets')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Staff role').setRequired(true))
       .addChannelOption((o) => o.setName('category').setDescription('Category for ticket channels').addChannelTypes(ChannelType.GuildCategory))
-      .addBooleanOption((o) => o.setName('transcripts').setDescription('Save transcripts on close')))
+      .addBooleanOption((o) => o.setName('transcripts').setDescription('Save transcripts on close'))
+      .addStringOption((o) => o.setName('title').setDescription('Ticket panel title').setMinLength(1).setMaxLength(200))
+      .addStringOption((o) => o.setName('message').setDescription('Ticket panel message').setMinLength(1).setMaxLength(1500))
+      .addStringOption((o) => o.setName('choices').setDescription('Comma-separated ticket categories (1–10), or default').setMinLength(1).setMaxLength(1000)))
     .addSubcommand((c) => c.setName('history').setDescription('Recent tickets').addUserOption((o) => o.setName('user').setDescription('Filter by opener'))),
   handlers: {
     async panel(i) {
       requirePerm(i, P.ManageGuild);
-      await (i.channel as GuildTextBasedChannel).send({ embeds: [embed('Support', 'Press the button to open a private ticket with staff.')], components: [cm.ticketPanelRow()] });
+      const s = (await getSettings(i.guildId)).tickets;
+      if (!s.staffRoleId || s.staffRoleId === i.guildId || !i.guild.roles.cache.has(s.staffRoleId)) throw new UserError('Set a valid ticket staff role using /unhealing ticket setup first.');
+      await (i.channel as GuildTextBasedChannel).send({ embeds: [embed(s.panelTitle, s.panelMessage)], components: [cm.ticketPanelRow(s.choices)], allowedMentions: { parse: [] } });
       await i.reply({ embeds: [embed('Tickets', 'Panel posted.')], flags: ephemeral });
     },
     async setup(i) {
       requirePerm(i, P.ManageGuild);
       const cat = i.options.getChannel('category'), tr = i.options.getBoolean('transcripts');
-      await updateSection(i.guildId, 'tickets', { staffRoleId: i.options.getRole('staff_role', true).id, ...(cat ? { categoryId: cat.id } : {}), ...(tr !== null ? { transcripts: tr } : {}) });
-      await i.reply({ embeds: [embed('Tickets', 'Configuration saved.')], flags: ephemeral });
+      const role = i.options.getRole('staff_role', true);
+      if (role.id === i.guildId) throw new UserError('Choose a private staff role, not @everyone.');
+      const title = i.options.getString('title'), message = i.options.getString('message'), raw = i.options.getString('choices');
+      const choices = raw === null ? undefined : parseTicketChoices(raw);
+      if (raw !== null && !choices) throw new UserError('Enter 1–10 unique comma-separated categories (up to 80 characters each), or default.');
+      if ((title !== null && !title.trim()) || (message !== null && !message.trim())) throw new UserError('Title and message cannot be blank.');
+      await updateSection(i.guildId, 'tickets', { staffRoleId: role.id, ...(cat ? { categoryId: cat.id } : {}), ...(tr !== null ? { transcripts: tr } : {}), ...(title !== null ? { panelTitle: title.trim() } : {}), ...(message !== null ? { panelMessage: message.trim() } : {}), ...(choices ? { choices } : {}) });
+      await i.reply({ embeds: [embed('Tickets', 'Configuration saved. Repost the panel with /unhealing ticket panel.')], flags: ephemeral, allowedMentions: { parse: [] } });
     },
     async history(i) {
       if (!(await cm.isTicketStaff(i.member))) throw new UserError('Staff only.');

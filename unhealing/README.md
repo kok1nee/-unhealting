@@ -228,3 +228,15 @@ The installer requires GitHub CLI logged in as `kok1nee` and Node 20+. It reuses
 ### Validation
 
 Six targeted TypeScript UI tests passed locally, including escaping, CSRF form preservation, routing, typed fields and actual incident buckets. Browser rendering and horizontal overflow checks passed at 1440 and 390 CSS pixels for overview, security and login; security forms and login form remained present. Preview values are demonstration data. Full repository build and test suite are run by the installer, and production deployment and login remain to be verified.
+
+# UNHEALING — ticket panel update
+
+After merging the installer-generated pull request and Railway's successful redeployment, run `/unhealing ticket panel` in the support channel. Delete the old panel message only after the new one works. Old open-ticket buttons and existing ticket channels continue to work.
+
+Default title: **How can we assist you?**
+Default description: Select a category below to open a private ticket.
+Default dropdown: General Support, Report a Member, Ban Appeal, Staff Application, Partnership, Other.
+
+Configure `/unhealing ticket setup` with your `staff_role`, optional existing `category` and `transcripts`, plus `title`, `message`, and `choices`. For `choices`, provide comma-separated names (1–10, up to 80 characters each, no duplicates), or enter `default` to reset the choices. Repost the panel after changing the settings. The chosen category is saved as the existing ticket subject and appears in the ticket's opening message. If a menu is out of date, members are told to use the new panel.
+
+All settings remain per-server. Existing private channel permissions and claim/close/transcript logic remain in place. Do not set the staff role to @everyone. No schema migration, new dependency, music change, dashboard rewrite, or paid service.
