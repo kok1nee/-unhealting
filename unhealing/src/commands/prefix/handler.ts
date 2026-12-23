@@ -15,6 +15,13 @@ function helpEmbed() {
   return e;
 }
 
+const SECURITY_ALIASES = ['antiraid', 'antispam', 'antitrait', 'lockdown', 'unlock', 'backup', 'restore', 'trust', 'incidents'];
+/** `lowkey!antiraid on` is shorthand for `lowkey! security antiraid on`. */
+export function aliasRewrite(rest: string): string {
+  const first = rest.split(/\s+/, 1)[0]!.toLowerCase();
+  return SECURITY_ALIASES.includes(first) ? `security ${rest}` : rest;
+}
+
 /** Returns true if the message was a text command (handled or rejected), false if it is an ordinary message. */
 export async function handlePrefixMessage(msg: Message): Promise<boolean> {
   if (msg.author.bot || !msg.inGuild()) return false;
@@ -24,7 +31,7 @@ export async function handlePrefixMessage(msg: Message): Promise<boolean> {
   if (!(await claimEvent(`msg:${msg.id}`))) return true; // another instance already runs this command
   try {
     if (rest === '' || /^help$/i.test(rest)) { await msg.reply({ embeds: [helpEmbed()], allowedMentions: { repliedUser: false } }); return true; }
-    const parsed = parseCommand(rest, defs());
+    const parsed = parseCommand(aliasRewrite(rest), defs());
     const sub = defs().find((g) => g.name === parsed.subcommandGroup)!.options!.find((s) => s.name === parsed.subcommand)!;
     const ctx = new PrefixContext(msg, await resolveOptions(msg, sub, parsed));
     await runCommand(ctx.asCtx(), parsed.subcommandGroup, parsed.subcommand);

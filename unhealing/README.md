@@ -40,6 +40,23 @@ This lives in `unhealing/` next to the legacy TitanBot code; it shares nothing w
 
 **Integrity.** Every balance change runs in one PostgreSQL transaction holding a row lock on the wallet (`SELECT … FOR UPDATE`, two wallets locked in id order for transfers), writes a ledger row, and is bounds-checked (never negative, max 10^15). Cooldowns are checked under that lock, so concurrent or post-restart claims cannot duplicate. Blackjack is persisted; a payout happens only in the transaction that flips the game `ACTIVE → SETTLED`. A 3-minute timeout (scheduled task in the DB) auto-stands abandoned games. Giveaways end through an atomic `ACTIVE → ENDED` flip, entries have a composite primary key, rerolls exclude earlier winners. Scheduled tasks live in PostgreSQL and tasks interrupted by a crash are retried on boot.
 
+## Security (Phase 2)
+
+Text shortcuts (same handlers and permission checks as `/unhealing security ...`):
+`lowkey!antiraid on|off|status`, `lowkey!antispam on|off|status`, `lowkey!antitrait on|off|status|incidents|monitor|strict`,
+`lowkey!lockdown [minutes] [reason]`, `lowkey!unlock`, `lowkey!backup`, `lowkey!restore`.
+
+- **Authorization:** on/off/mode changes, trust, backup and restore (and any `security` setting in the admin dashboard) are owner-only. Lockdown and unlock need Administrator. Status and incidents need Manage Server.
+- **Audit-log attribution:** an event is tied to an audit entry only when action type, target, a 10-second window and entry-specific changes all match, with retries for delayed entries. Entries are claimed by ID so one entry drives one decision. Several different executors, no entry, or a missing View Audit Log permission means the incident is recorded as unattributed and nobody is punished.
+- **Anti-nuke:** bursts of channel/role deletions, bans/kicks, webhook creation; dangerous permission grants (reverted); unauthorized bot additions. `nukeMode` is `strict` or `monitor`.
+- **Anti-traitor:** off the same attributed actions; staff are members holding a dangerous permission. `traitorMode` defaults to `monitor`. In `strict` the bot removes manageable dangerous roles, then applies a 28-day timeout only if the member is not the owner, is below the bot, and no longer has Administrator.
+- **Anti-raid:** mass joins and coordinated identical messages trigger lockdown and a staff alert. Joiners are not punished unless the owner turns on `raidQuarantine` (timeouts for accounts younger than `quarantineMaxAccountAgeDays`).
+- **Anti-spam:** floods, repeats, phishing/lookalike domains, denylisted or raw-IP links. **Mentions are never inspected**: `@everyone`, `@here`, role pings and many mentions are never evidence. Members with Manage Messages are exempt.
+- **Lockdown:** the original `@everyone` overwrite state of each channel is stored in the database. Unlock reverts only the SendMessages deny the bot added, skips channels staff changed since, and survives restarts (an overdue unlock task runs on startup).
+- **Backups/restore:** restore shows a preview (recreatable roles/channels, what is not recoverable) and needs an owner button press within 5 minutes. Recreated objects get new IDs; messages, member role assignments, threads and forum/stage channels are not restored.
+
+Tested with mocks only (`test/detectors.test.ts`, `test/security.test.ts`): mass joins, floods, ambiguous audit entries, hierarchy failures, compromised staff, restart recovery. Real audit-log timing and Discord permission edge cases have not been exercised on a live server.
+
 ## Setup
 
 1. Discord Developer Portal → create application → Bot. Enable **Server Members Intent** and **Message Content Intent** (privileged; required for welcome/autorole, anti-nuke member events, leveling and spam detection).

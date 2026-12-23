@@ -1,4 +1,4 @@
-import { WindowCounter } from '../services/security.js';
+import { WindowCounter } from '../services/detectors.js';
 
 const counter = new WindowCounter();
 setInterval(() => counter.sweep(60_000), 60_000).unref();

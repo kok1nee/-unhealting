@@ -2,6 +2,7 @@ import { MessageFlags, type Interaction } from 'discord.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { claimEvent } from '../services/dedupe.js';
 import { handleBlackjackButton } from '../commands/economy.js';
+import { handleRestoreButton } from '../commands/security.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { musicButton } from '../services/music/player.js';
 import { runSocialSlash, handleSocialButton } from '../services/social.js';
@@ -45,6 +46,7 @@ export async function onInteraction(i: Interaction) {
       if (ns === 'music') await musicButton(i);
       else if (ns === 'bj') await handleBlackjackButton(i);
       else if (ns === 'dash') await handleDashButton(i);
+      else if (ns === 'rs') await handleRestoreButton(i);
       else if (ns === 'gw' && action === 'enter' && ref) {
         const r = await gw.enter(ref, i.member);
         await i.reply({ content: r.duplicate ? 'You are already entered.' : `You are in. ${r.entries} entries so far.`, flags: MessageFlags.Ephemeral });
