@@ -77,10 +77,17 @@ def scene_frames(value):
                 frames.append(ImageOps.fit(f.convert('RGB'),(W-4,SCENE-4),Image.Resampling.LANCZOS));dur.append(dt);elapsed+=dt
             if frames:return frames,dur
         except Exception:pass
-    im=Image.open(ROOT/'night-drive.gif');frames=[];dur=[]
-    for idx,f in enumerate(ImageSequence.Iterator(im)):
-        if idx>=16:break
-        frames.append(ImageOps.fit(f.convert('RGB'),(W-4,SCENE-4),Image.Resampling.NEAREST));dur.append(110)
+    # The packaged animation is sampled across the whole loop, keeping its original
+    # playback duration instead of slowing down or cutting off the final frames.
+    frames=[];dur=[]
+    with Image.open(ROOT/'night-drive.gif') as im:
+        step=max(1,math.ceil(im.n_frames/16))
+        for idx,f in enumerate(ImageSequence.Iterator(im)):
+            dt=min(400,max(20,int(f.info.get('duration',110) or 110)))
+            if idx%step==0:
+                frames.append(ImageOps.fit(f.convert('RGB'),(W-4,SCENE-4),Image.Resampling.LANCZOS));dur.append(dt)
+            else:
+                dur[-1]+=dt
     return frames,dur
 
 def render(data):
