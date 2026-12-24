@@ -101,13 +101,13 @@ function nowPlaying(s:Session) {
   const p=s.player,t=p.current; if(!t) return {embeds:[sectionEmbed('Audio','Nothing playing','Use /unhealing music play to start.')],components:[]};
   const length=t.info.length??0, pos=p.position??0;
   const position=Number.isFinite(pos)?Math.max(0,pos):0, total=Number.isFinite(length)?Math.max(0,length):0;
-  const e=sectionEmbed('Audio / Now playing',text(t.info.title,120),'**'+text(t.info.author,100)+'**\n'+(p.paused?'Paused':'Playing')+'  ·  <#'+s.voiceId+'>').addFields(
-    {name:'Playback position',value:t.info.isStream?'🔴 Live stream':`\`${duration(position)}  ${progressBar(position,total)}  ${duration(total)}\``},
+  const e=sectionEmbed('Audio / Now playing',text(t.info.title,120),'**'+text(t.info.author,100)+'**\n'+(p.paused?'**Paused**':'**Playing**')+'  ·  <#'+s.voiceId+'>').addFields(
+    {name:'Timeline',value:t.info.isStream?'Live stream':`\`${progressBar(position,total,18)}\`\n${duration(position)}  /  ${duration(total)}`} ,
     {name:'Volume',value:`${s.volume}%`,inline:true},{name:'Loop',value:s.loop==='none'?'Off':s.loop==='track'?'Track':'Queue',inline:true},{name:'Up next',value:`${p.queue.length} track(s)`,inline:true},
-    {name:'Audio instance',value:roomName(s),inline:true},{name:'Mode',value:`Autoplay ${s.autoplay?'on':'off'} · 24/7 ${s.stay?'on':'off'}`});
+    {name:'Assigned player',value:roomName(s),inline:true},{name:'Mode',value:`Autoplay ${s.autoplay?'on':'off'} · 24/7 ${s.stay?'on':'off'}`});
   const requester=t.info.requester?.id;if(requester&&/^\d{15,25}$/.test(requester))e.addFields({name:'Requested by',value:'<@'+requester+'>',inline:true});
   const art=httpsArtwork(t.info.artworkUrl)||httpsArtwork(t.info.thumbnail);if(art){try{e.setThumbnail(art);}catch{/* ignore invalid artwork */}}
-  e.setFooter({text:'UNHEALING AUDIO / MULTI-ROOM • Controls are limited to listeners in this voice channel'});
+  e.setFooter({text:'UNHEALING AUDIO • Independent room / listener controls'});
   return {embeds:[e],components:controls(s)};
 }
 function queueView(s:Session,page=1) {

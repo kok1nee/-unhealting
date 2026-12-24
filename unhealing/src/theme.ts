@@ -2,9 +2,9 @@ import { EmbedBuilder } from 'discord.js';
 
 export const BRAND = 'UNHEALING';
 export const TAGLINE = 'YOUR SERVER. OUR PROTECTION.';
-export const COLORS = { base: 0x9b8de1, ok: 0x71c9ae, warn: 0xe6b76f, danger: 0xe87b91 } as const;
+export const COLORS = { base: 0xb5a7f5, ok: 0x8bcbb5, warn: 0xe6ba80, danger: 0xe58a9c } as const;
 export const CURRENCY = 'Shards';
-export const VERSION = 'V4';
+export const VERSION = 'V5';
 
 /** Uniform visual system. Preserve supplied titles, descriptions and severity. */
 export function embed(title: string, description?: string, tone: keyof typeof COLORS = 'base') {

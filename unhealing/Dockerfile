@@ -8,6 +8,7 @@ COPY prisma ./prisma
 COPY tsconfig*.json ./
 COPY src ./src
 COPY assets/social ./assets/social
+COPY assets/panels ./assets/panels
 COPY lavalink/nodes.json ./lavalink/nodes.json
 RUN npm run build && npm prune --omit=dev
 # Applies pending migrations, then starts the bot.

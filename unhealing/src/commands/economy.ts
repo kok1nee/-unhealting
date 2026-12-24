@@ -31,13 +31,13 @@ export const economy: Module = {
       const u = i.options.getUser('user') ?? i.user;
       if (u.bot) throw new UserError('Bots have no wallet.');
       const w = await eco.getWallet(i.guildId, u.id);
-      await i.reply({ embeds: [sectionEmbed('Economy','Digital wallet',`${u}`).setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Available balance',value:`**${fmt(w.balance)}** ${CURRENCY}`},{name:'Currency',value:'Virtual only · no cash value'}).setFooter({text:'UNHEALING ECONOMY / V4'})], flags: ephemeral });
+      await i.reply({ embeds: [sectionEmbed('Economy / Wallet','Available funds',`${u}`).setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Available balance',value:`**${fmt(w.balance)}** ${CURRENCY}`},{name:'Currency',value:'Virtual only · no cash value'}).setFooter({text:'UNHEALING • Virtual Shards'})], flags: ephemeral });
     },
     async profile(i) {
       await i.deferReply({flags:ephemeral});
       const u=i.user;
       const [w,r]=await Promise.all([eco.getWallet(i.guildId,u.id),getRank(i.guildId,u.id)]);
-      const e=sectionEmbed('Member profile',displayText(u.username,100),'Your server identity and progress.').setThumbnail(u.displayAvatarURL({size:256})).addFields(
+      const e=sectionEmbed('Member / Profile',displayText(u.username,100),'Wallet, server activity and level progress.').setThumbnail(u.displayAvatarURL({size:256})).addFields(
         {name:'Wallet',value:`**${fmt(w.balance)}** ${CURRENCY}`,inline:true},
         {name:'Level',value:String(r.level),inline:true},{name:'Server rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},
         {name:'Level progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`},

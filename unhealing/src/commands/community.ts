@@ -6,6 +6,7 @@ import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
 import * as cm from '../services/community.js';
 import { parseTicketChoices } from '../services/ticket-options.js';
+import { publicPanel } from '../services/panel-ui.js';
 import { UserError } from '../utils/errors.js';
 import { type Module, requirePerm, P, ephemeral } from './util.js';
 
@@ -63,7 +64,7 @@ export const welcome: Module = {
       if (role.managed || role.position >= i.guild.members.me!.roles.highest.position) throw new UserError('I cannot assign that role.');
       const ch = i.options.getChannel('channel') ? textChannel(i.options.getChannel('channel')) : (i.channel as GuildTextBasedChannel);
       await updateSection(i.guildId, 'welcome', { verificationRoleId: role.id });
-      await ch.send({ embeds: [embed('Verification', 'Press the button to verify and gain access.')], components: [cm.verifyRow()] });
+      await ch.send(publicPanel('verification','Verify your membership','Welcome. Complete verification to receive the configured member role.',cm.verifyRow(),!!i.guild.members.me&&!!ch.permissionsFor(i.guild.members.me)?.has(P.AttachFiles)));
       await i.reply({ embeds: [embed('Verification', `Panel posted in ${ch}.`)], flags: ephemeral });
     },
     async announce(i) {
@@ -78,7 +79,7 @@ export const welcome: Module = {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).welcome;
       const v = { user: `${i.user}`, username: i.user.username, server: i.guild.name, count: i.guild.memberCount };
-      await i.reply({ embeds: [sectionEmbed('Community',cm.renderTemplate(s.title, v), cm.renderTemplate(s.message, v)).setThumbnail(i.user.displayAvatarURL({ size: 256 }))], flags: ephemeral });
+      await i.reply({ embeds: [sectionEmbed('Welcome / Community',cm.renderTemplate(s.title, v), cm.renderTemplate(s.message, v)).setThumbnail(i.user.displayAvatarURL({ size: 256 })).addFields({name:'Member count',value:String(i.guild.memberCount),inline:true}).setFooter({text:'UNHEALING • Community gateway'})], flags: ephemeral });
     },
   },
 };
@@ -137,7 +138,7 @@ export const level: Module = {
     async rank(i) {
       const u = i.options.getUser('user') ?? i.user;
       const r = await lv.getRank(i.guildId, u.id);
-      const e=sectionEmbed('Leveling',displayText(u.username,100),'Your activity in this server.').setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Level',value:String(r.level),inline:true},{name:'Rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},{name:'Total XP',value:fmt(r.xp),inline:true},{name:'Progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`});
+      const e=sectionEmbed('Member / Activity',displayText(u.username,100),'Your progress and standing in this community.').setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Level',value:String(r.level),inline:true},{name:'Rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},{name:'Total XP',value:fmt(r.xp),inline:true},{name:'Progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`});
       await i.reply({embeds:[e],allowedMentions:{parse:[]}});
     },
     async leaderboard(i) {
@@ -172,7 +173,8 @@ export const ticket: Module = {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).tickets;
       if (!s.staffRoleId || s.staffRoleId === i.guildId || !i.guild.roles.cache.has(s.staffRoleId)) throw new UserError('Set a valid ticket staff role using /unhealing ticket setup first.');
-      await (i.channel as GuildTextBasedChannel).send({ embeds: [sectionEmbed('Support center', s.panelTitle, s.panelMessage).setFooter({text:'UNHEALING SUPPORT • Choose an option below'})], components: [cm.ticketPanelRow(s.choices)], allowedMentions: { parse: [] } });
+      const channel=i.channel as GuildTextBasedChannel;
+      await channel.send(publicPanel('support',s.panelTitle,s.panelMessage,cm.ticketPanelRow(s.choices),!!i.guild.members.me&&!!channel.permissionsFor(i.guild.members.me)?.has(P.AttachFiles)));
       await i.reply({ embeds: [embed('Tickets', 'Panel posted.')], flags: ephemeral });
     },
     async setup(i) {
