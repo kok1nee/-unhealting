@@ -112,7 +112,7 @@ export async function recordIncident(guild: Guild, i: { kind: string; severity: 
     data: { guildId: guild.id, kind: i.kind, severity: i.severity, actorId: i.actorId ?? null, attributed: i.attributed, evidence: i.evidence as any, response: i.response },
   });
   const s = await getSettings(guild.id);
-  const e = embed(`Security · ${i.kind}`, undefined, i.severity === 'high' ? 'danger' : 'warn').addFields(
+  const e = embed(`Security · ${i.kind}`, undefined, i.severity === 'high' ? 'danger' : 'warn').setAuthor({name:'UNHEALING / GUARDIAN ALERT'}).addFields(
     { name: 'Severity', value: i.severity, inline: true },
     { name: 'Responsible', value: i.actorId ? `<@${i.actorId}> (${i.actorId})${i.attributed ? '' : ' — unverified'}` : 'Unknown (not attributed)', inline: true },
     { name: 'Response', value: (i.response || 'Logged only').slice(0, 1024) },

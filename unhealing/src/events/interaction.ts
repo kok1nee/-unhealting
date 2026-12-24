@@ -1,5 +1,6 @@
 import { MessageFlags, type Interaction } from 'discord.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
+import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
 import { handleBlackjackButton } from '../commands/economy.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
@@ -62,6 +63,8 @@ export async function onInteraction(i: Interaction) {
           await cm.closeTicket(i.channel as never, i.member);
         }
       }
+    } else if (i.isStringSelectMenu() && i.customId.startsWith('help:select:')) {
+      await helpSelect(i);
     } else if (i.isStringSelectMenu() && i.customId === 'tk:select') {
       if (!(await claimEvent(`ix:${i.id}`))) return;
       await i.deferReply({ flags: MessageFlags.Ephemeral });

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type Message } from 'discord.js';
-import { embed } from '../theme.js';
+import { sectionEmbed } from '../theme.js';
 import { allow } from '../utils/rateLimit.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
@@ -54,7 +54,7 @@ function checkRate(userId: string) {
   if (!allow(`social:${userId}`, 4, 10_000)) throw new UserError('Slow down! You can use 4 interactions every 10 seconds.');
 }
 async function payload(action: SocialAction, actor: string, target: string, previous?: string) {
-  const e = embed(labels[action].title, socialCaption(action, actor, target));
+  const e = sectionEmbed('Social',labels[action].title, socialCaption(action, actor, target));
   const gif = await chooseGif(action, previous);
   const files: AttachmentBuilder[] = [];
   if (gif) {
@@ -64,7 +64,7 @@ async function payload(action: SocialAction, actor: string, target: string, prev
     e.setImage(`attachment://${action}.gif`).setFooter({ text: 'UNHEALING • offline animation' });
   }
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder()
-    .setCustomId(socialButtonId(action, actor, target)).setLabel('Another GIF').setStyle(ButtonStyle.Secondary).setEmoji('🔄'));
+    .setCustomId(socialButtonId(action, actor, target)).setLabel('New animation').setStyle(ButtonStyle.Secondary).setEmoji('🔄'));
   return { embeds: [e], components: [row], files, allowedMentions: NO_MENTIONS };
 }
 export async function runSocialSlash(i: ChatInputCommandInteraction, action: SocialAction) {

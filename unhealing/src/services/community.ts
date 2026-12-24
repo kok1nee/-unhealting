@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ChannelType, PermissionFlagsBits as P, type GuildMember, type GuildTextBasedChannel, type PartialGuildMember, type TextChannel } from 'discord.js';
 import { prisma } from '../db.js';
 import { getSettings } from '../config/settings.js';
-import { embed } from '../theme.js';
+import { embed, sectionEmbed } from '../theme.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
 import { DEFAULT_TICKET_CHOICES, ticketChoiceOptions } from './ticket-options.js';
@@ -19,7 +19,7 @@ export async function handleJoin(member: GuildMember) {
   const ch = member.guild.channels.cache.get(s.channelId);
   if (!ch?.isTextBased()) return;
   const vars = { user: `${member}`, username: member.user.username, server: member.guild.name, count: member.guild.memberCount };
-  const e = embed(renderTemplate(s.title, vars), renderTemplate(s.message, vars)).setThumbnail(member.displayAvatarURL({ size: 256 }))
+  const e = sectionEmbed('Community',renderTemplate(s.title, vars), renderTemplate(s.message, vars)).setThumbnail(member.displayAvatarURL({ size: 256 }))
     .addFields({ name: 'Member', value: `#${member.guild.memberCount}`, inline: true });
   await (ch as GuildTextBasedChannel).send({ embeds: [e], allowedMentions: { users: [member.id] } }).catch(() => undefined);
 }
@@ -30,11 +30,11 @@ export async function handleLeave(member: GuildMember | PartialGuildMember) {
   if (!ch?.isTextBased()) return;
   const name = member.user?.username ?? 'A member';
   const text = renderTemplate(s.goodbyeMessage, { user: name, username: name, server: member.guild.name, count: member.guild.memberCount });
-  await (ch as GuildTextBasedChannel).send({ embeds: [embed('Goodbye', text)], allowedMentions: { parse: [] } }).catch(() => undefined);
+  await (ch as GuildTextBasedChannel).send({ embeds: [sectionEmbed('Community','Goodbye', text)], allowedMentions: { parse: [] } }).catch(() => undefined);
 }
 
 export const verifyRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('verify:go').setLabel('Verify').setStyle(ButtonStyle.Secondary));
+  new ButtonBuilder().setCustomId('verify:go').setLabel('Verify').setEmoji('✅').setStyle(ButtonStyle.Secondary));
 export async function verify(member: GuildMember) {
   const s = (await getSettings(member.guild.id)).welcome;
   if (!s.verificationRoleId) throw new UserError('Verification is not configured.');
@@ -45,10 +45,10 @@ export async function verify(member: GuildMember) {
 // ---------------- tickets ----------------
 
 export const ticketPanelRow = (choices: readonly string[] = DEFAULT_TICKET_CHOICES) => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('Choose a category...').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
+  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('How can we assist you?').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
 export const ticketControlRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setStyle(ButtonStyle.Secondary),
-  new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setStyle(ButtonStyle.Danger));
+  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setEmoji('📌').setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger));
 
 export async function isTicketStaff(member: GuildMember): Promise<boolean> {
   const s = (await getSettings(member.guild.id)).tickets;
@@ -79,7 +79,7 @@ export async function openTicket(member: GuildMember, subject: string, requireCh
         permissionOverwrites: overwrites, topic: `Ticket #${number} · opener ${member.id}`,
       }).catch(async (e) => { await prisma.ticket.delete({ where: { id: ticket.id } }); throw e; });
       await prisma.ticket.update({ where: { id: ticket.id }, data: { channelId: ch.id } });
-      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [embed(`Ticket #${number}`, subject ? '**Category:** ' + subject + '\n\nDescribe your issue and staff will respond.' : 'Describe your issue and staff will respond.')], components: [ticketControlRow()],
+      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [sectionEmbed('Support center',`Ticket #${number}`, subject ? '**Category:** ' + subject + '\n\nDescribe your issue and staff will respond.' : 'Describe your issue and staff will respond.')], components: [ticketControlRow()],
         allowedMentions: { users: [member.id], roles: s.staffRoleId ? [s.staffRoleId] : [] } });
       return { ticket, channel: ch };
     } catch (e: any) { if (e?.code !== 'P2002') throw e; }
@@ -109,7 +109,7 @@ export async function closeTicket(channel: TextChannel, closer: GuildMember) {
   const logId = (await getSettings(channel.guild.id)).logChannel;
   const logCh = logId ? channel.guild.channels.cache.get(logId) : null;
   if (transcript && logCh?.isTextBased()) {
-    await (logCh as GuildTextBasedChannel).send({ embeds: [embed(`Ticket #${t.number} closed`, `Opener <@${t.openerId}> · closed by ${closer}`)],
+    await (logCh as GuildTextBasedChannel).send({ embeds: [sectionEmbed('Support transcript',`Ticket #${t.number} closed`, `Opener <@${t.openerId}> · closed by ${closer}`)],
       files: [{ attachment: Buffer.from(transcript), name: `ticket-${t.number}.txt` }], allowedMentions: { parse: [] } }).catch(() => undefined);
   }
   setTimeout(() => void channel.delete(`Ticket closed by ${closer.user.tag}`).catch(() => undefined), 5000);

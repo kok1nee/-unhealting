@@ -1,5 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ButtonInteraction } from 'discord.js';
-import { embed, fmt, CURRENCY } from '../theme.js';
+import { embed, sectionEmbed, fmt, CURRENCY } from '../theme.js';
+import { progressBar, displayText, podium } from '../services/visual-core.js';
+import { getRank } from '../services/leveling.js';
 import * as eco from '../services/economy.js';
 import * as casino from '../services/casino.js';
 import { ODDS_TEXT, SLOT_SYMBOLS, cardLabel, handValue, type BjState, type RouletteBet } from '../casino/logic.js';
@@ -14,6 +16,7 @@ export const economy: Module = {
   name: 'economy',
   build: (g) => g.setName('economy').setDescription('UNHEALING SHARDS economy (virtual, no cash value)')
     .addSubcommand((c) => c.setName('balance').setDescription('Show a balance').addUserOption((o) => o.setName('user').setDescription('Member')))
+    .addSubcommand((c) => c.setName('profile').setDescription('Your private wallet and server level card'))
     .addSubcommand((c) => c.setName('daily').setDescription('Claim your daily reward'))
     .addSubcommand((c) => c.setName('work').setDescription('Work for Shards'))
     .addSubcommand((c) => c.setName('pay').setDescription('Send Shards to a member').addUserOption((o) => o.setName('user').setDescription('Recipient').setRequired(true)).addIntegerOption((o) => amountOpt(o)))
@@ -28,7 +31,18 @@ export const economy: Module = {
       const u = i.options.getUser('user') ?? i.user;
       if (u.bot) throw new UserError('Bots have no wallet.');
       const w = await eco.getWallet(i.guildId, u.id);
-      await i.reply({ embeds: [embed('Wallet', `${u}\n**${fmt(w.balance)}** ${CURRENCY}`)], flags: ephemeral });
+      await i.reply({ embeds: [sectionEmbed('Economy','Digital wallet',`${u}`).setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Available balance',value:`**${fmt(w.balance)}** ${CURRENCY}`},{name:'Currency',value:'Virtual only · no cash value'}).setFooter({text:'UNHEALING ECONOMY / V4'})], flags: ephemeral });
+    },
+    async profile(i) {
+      await i.deferReply({flags:ephemeral});
+      const u=i.user;
+      const [w,r]=await Promise.all([eco.getWallet(i.guildId,u.id),getRank(i.guildId,u.id)]);
+      const e=sectionEmbed('Member profile',displayText(u.username,100),'Your server identity and progress.').setThumbnail(u.displayAvatarURL({size:256})).addFields(
+        {name:'Wallet',value:`**${fmt(w.balance)}** ${CURRENCY}`,inline:true},
+        {name:'Level',value:String(r.level),inline:true},{name:'Server rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},
+        {name:'Level progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`},
+        {name:'Total XP',value:fmt(r.xp),inline:true});
+      await i.editReply({embeds:[e],allowedMentions:{parse:[]}});
     },
     async daily(i) { const r = await eco.claimDaily(i.guildId, i.user.id); await i.reply({ embeds: [embed('Daily reward', `+**${fmt(r.amount)}** ${CURRENCY}\nBalance: **${fmt(r.balance)}**`)] }); },
     async work(i) { const r = await eco.claimWork(i.guildId, i.user.id); await i.reply({ embeds: [embed('Work', `You earned **${fmt(r.amount)}** ${CURRENCY}.\nBalance: **${fmt(r.balance)}**`)] }); },
@@ -40,7 +54,7 @@ export const economy: Module = {
     },
     async leaderboard(i) {
       const rows = await eco.leaderboard(i.guildId);
-      await i.reply({ embeds: [embed(`${CURRENCY} leaderboard`, rows.length ? rows.map((r, n) => `**${n + 1}.** <@${r.userId}> — ${fmt(r.balance)}`).join('\n') : 'Nobody yet.')], allowedMentions: { parse: [] } });
+      await i.reply({ embeds: [embed(`${CURRENCY} leaderboard`, rows.length ? rows.map((r, n) => `\`${podium(n)}\`  <@${r.userId}>  ·  **${fmt(r.balance)}** ${CURRENCY}`).join('\n') : 'Nobody yet.')], allowedMentions: { parse: [] } });
     },
     async history(i) {
       const rows = await eco.history(i.guildId, i.user.id);
@@ -60,21 +74,21 @@ export const economy: Module = {
 
 const wagerOpt = (o: any) => o.setName('wager').setDescription('Shards to wager').setRequired(true).setMinValue(1).setMaxValue(1_000_000_000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const result = (title: string, body: string, net: bigint) => embed(title, body, net > 0n ? 'ok' : net === 0n ? 'base' : 'danger');
+const result = (title: string, body: string, net: bigint) => sectionEmbed('Virtual arcade',title, body, net > 0n ? 'ok' : net === 0n ? 'base' : 'danger').setFooter({text:'Virtual Shards only • No real money or cash-outs'});
 const netLine = (net: bigint, balance: bigint) => `${net > 0n ? 'Won' : net === 0n ? 'Push' : 'Lost'} **${fmt(net < 0n ? -net : net)}** ${CURRENCY} · Balance **${fmt(balance)}**`;
 
 export function bjEmbed(state: BjState, wager: bigint, finished?: { result: string; payout: bigint }) {
   const p = handValue(state.player).total, d = handValue(state.dealer).total;
   const dealerShown = finished ? state.dealer.map(cardLabel).join(' ') + ` (${d})` : `${cardLabel(state.dealer[0]!)} ??`;
-  const e = embed('Blackjack', undefined, finished ? (finished.payout > wager ? 'ok' : finished.payout === wager ? 'base' : 'danger') : 'base')
+  const e = sectionEmbed('Virtual arcade','Blackjack', undefined, finished ? (finished.payout > wager ? 'ok' : finished.payout === wager ? 'base' : 'danger') : 'base')
     .addFields({ name: `You (${p})`, value: state.player.map(cardLabel).join(' ') }, { name: 'Dealer', value: dealerShown }, { name: 'Wager', value: `${fmt(wager)} ${CURRENCY}`, inline: true });
   if (finished) e.addFields({ name: 'Result', value: `${finished.result.toUpperCase()} · returned ${fmt(finished.payout)}`, inline: true });
   else e.setDescription('Hit or stand. Dealer stands on 17. Game expires in 3 minutes (auto-stand).');
   return e;
 }
 export const bjRow = (id: string, disabled = false) => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId(`bj:hit:${id}`).setLabel('Hit').setStyle(ButtonStyle.Secondary).setDisabled(disabled),
-  new ButtonBuilder().setCustomId(`bj:stand:${id}`).setLabel('Stand').setStyle(ButtonStyle.Secondary).setDisabled(disabled));
+  new ButtonBuilder().setCustomId(`bj:hit:${id}`).setLabel('Hit').setEmoji('➕').setStyle(ButtonStyle.Secondary).setDisabled(disabled),
+  new ButtonBuilder().setCustomId(`bj:stand:${id}`).setLabel('Stand').setEmoji('✋').setStyle(ButtonStyle.Secondary).setDisabled(disabled));
 
 export async function handleBlackjackButton(i: ButtonInteraction) {
   const [, action, id] = i.customId.split(':') as [string, 'hit' | 'stand', string];

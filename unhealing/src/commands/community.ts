@@ -1,5 +1,6 @@
 import { ChannelType, type GuildTextBasedChannel } from 'discord.js';
-import { embed, fmt } from '../theme.js';
+import { embed, sectionEmbed, fmt } from '../theme.js';
+import { progressBar, podium, displayText } from '../services/visual-core.js';
 import { getSettings, updateSection } from '../config/settings.js';
 import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
@@ -77,7 +78,7 @@ export const welcome: Module = {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).welcome;
       const v = { user: `${i.user}`, username: i.user.username, server: i.guild.name, count: i.guild.memberCount };
-      await i.reply({ embeds: [embed(cm.renderTemplate(s.title, v), cm.renderTemplate(s.message, v)).setThumbnail(i.user.displayAvatarURL({ size: 256 }))], flags: ephemeral });
+      await i.reply({ embeds: [sectionEmbed('Community',cm.renderTemplate(s.title, v), cm.renderTemplate(s.message, v)).setThumbnail(i.user.displayAvatarURL({ size: 256 }))], flags: ephemeral });
     },
   },
 };
@@ -136,12 +137,12 @@ export const level: Module = {
     async rank(i) {
       const u = i.options.getUser('user') ?? i.user;
       const r = await lv.getRank(i.guildId, u.id);
-      const pct = Math.min(10, Math.floor((r.into / r.needed) * 10));
-      await i.reply({ embeds: [embed(`${u.username}`, `Level **${r.level}** · Rank **${r.rank ? '#' + r.rank : 'unranked'}**\n\`${'█'.repeat(pct)}${'░'.repeat(10 - pct)}\` ${fmt(r.into)} / ${fmt(r.needed)} XP\nTotal XP: ${fmt(r.xp)}`).setThumbnail(u.displayAvatarURL({ size: 128 }))] });
+      const e=sectionEmbed('Leveling',displayText(u.username,100),'Your activity in this server.').setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Level',value:String(r.level),inline:true},{name:'Rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},{name:'Total XP',value:fmt(r.xp),inline:true},{name:'Progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`});
+      await i.reply({embeds:[e],allowedMentions:{parse:[]}});
     },
     async leaderboard(i) {
       const rows = await lv.levelBoard(i.guildId);
-      await i.reply({ embeds: [embed('Leaderboard', rows.length ? rows.map((r, n) => `**${n + 1}.** <@${r.userId}> — level ${r.level} · ${fmt(r.xp)} XP`).join('\n') : 'No activity yet.')], allowedMentions: { parse: [] } });
+      await i.reply({ embeds: [embed('Leaderboard', rows.length ? rows.map((r, n) => `\`${podium(n)}\`  <@${r.userId}>  ·  **LV ${r.level}**  ·  ${fmt(r.xp)} XP`).join('\n') : 'No activity yet.')], allowedMentions: { parse: [] } });
     },
     async reward(i) {
       requirePerm(i, P.ManageGuild);
@@ -171,7 +172,7 @@ export const ticket: Module = {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).tickets;
       if (!s.staffRoleId || s.staffRoleId === i.guildId || !i.guild.roles.cache.has(s.staffRoleId)) throw new UserError('Set a valid ticket staff role using /unhealing ticket setup first.');
-      await (i.channel as GuildTextBasedChannel).send({ embeds: [embed(s.panelTitle, s.panelMessage)], components: [cm.ticketPanelRow(s.choices)], allowedMentions: { parse: [] } });
+      await (i.channel as GuildTextBasedChannel).send({ embeds: [sectionEmbed('Support center', s.panelTitle, s.panelMessage).setFooter({text:'UNHEALING SUPPORT • Choose an option below'})], components: [cm.ticketPanelRow(s.choices)], allowedMentions: { parse: [] } });
       await i.reply({ embeds: [embed('Tickets', 'Panel posted.')], flags: ephemeral });
     },
     async setup(i) {
