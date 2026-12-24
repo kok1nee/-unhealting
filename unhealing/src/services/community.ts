@@ -5,6 +5,7 @@ import { embed, sectionEmbed } from '../theme.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
 import { DEFAULT_TICKET_CHOICES, ticketChoiceOptions } from './ticket-options.js';
+import { classicWelcome, welcomePayload } from './welcome-card.js';
 
 // ---------------- welcome / goodbye ----------------
 
@@ -18,10 +19,11 @@ export async function handleJoin(member: GuildMember) {
   if (!s.enabled || !s.channelId) return;
   const ch = member.guild.channels.cache.get(s.channelId);
   if (!ch?.isTextBased()) return;
-  const vars = { user: `${member}`, username: member.user.username, server: member.guild.name, count: member.guild.memberCount };
-  const e = sectionEmbed('Welcome / Community',renderTemplate(s.title, vars), renderTemplate(s.message, vars)).setThumbnail(member.displayAvatarURL({ size: 256 }))
-    .addFields({ name: 'Member count', value: String(member.guild.memberCount), inline: true }).setFooter({text:'UNHEALING • Community gateway'});
-  await (ch as GuildTextBasedChannel).send({ embeds: [e], allowedMentions: { users: [member.id] } }).catch(() => undefined);
+  const channel=ch as GuildTextBasedChannel;
+  const me=member.guild.members.me;
+  const attach=!!me&&!!channel.permissionsFor(me)?.has(P.AttachFiles);
+  const payload=await welcomePayload(member,s,attach);
+  try{await channel.send(payload);}catch{if('files' in payload)await channel.send(classicWelcome(member,s)).catch(()=>undefined);}
 }
 export async function handleLeave(member: GuildMember | PartialGuildMember) {
   const s = (await getSettings(member.guild.id)).welcome;

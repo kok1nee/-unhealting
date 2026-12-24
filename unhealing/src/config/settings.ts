@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { DEFAULT_TICKET_CHOICES, DEFAULT_TICKET_TITLE, DEFAULT_TICKET_MESSAGE, validTicketChoices } from '../services/ticket-options.js';
+import { isWelcomeMedia, welcomeStyles } from '../services/welcome-core.js';
 
 const n = (d: number, min = 0, max = 1_000_000_000) => z.number().int().min(min).max(max).default(d);
 const id = z.string().regex(/^\d{15,25}$/).nullable().default(null);
@@ -41,6 +42,8 @@ export const welcomeSchema = z.object({
   channelId: id,
   title: z.string().max(200).default('Welcome to {server}'),
   message: z.string().max(1500).default('Welcome {user}! You are member #{count}.'),
+  cardStyle: z.enum(welcomeStyles).default('night-drive'),
+  mediaUrl: z.string().max(1500).refine(isWelcomeMedia,'Use a direct HTTPS media URL from Discord attachments, Tenor media or Giphy media.').nullable().default(null),
   goodbyeEnabled: z.boolean().default(false),
   goodbyeChannelId: id,
   goodbyeMessage: z.string().max(1500).default('{username} has left {server}.'),

@@ -6,11 +6,23 @@ import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
 import * as cm from '../services/community.js';
 import { parseTicketChoices } from '../services/ticket-options.js';
+import { parseWelcomeMedia } from '../services/welcome-core.js';
+import { welcomePayload } from '../services/welcome-card.js';
 import { publicPanel } from '../services/panel-ui.js';
 import { UserError } from '../utils/errors.js';
-import { type Module, requirePerm, P, ephemeral } from './util.js';
+import { type Module, type Ctx, requirePerm, P, ephemeral } from './util.js';
 
 const textChannel = (c: any) => { if (!c?.isTextBased() || c.isDMBased()) throw new UserError('Choose a text channel.'); return c as GuildTextBasedChannel; };
+
+function welcomeAppearance(i:Ctx):Record<string,unknown>{
+  const patch:Record<string,unknown>={};
+  const title=i.options.getString('title'),message=i.options.getString('message'),style=i.options.getString('style'),media=i.options.getString('media_url');
+  if(title!==null)patch.title=title;
+  if(message!==null)patch.message=message;
+  if(style!==null)patch.cardStyle=style;
+  if(media!==null){try{patch.mediaUrl=parseWelcomeMedia(media);}catch(e){throw new UserError((e as Error).message);}}
+  return patch;
+}
 
 export const welcome: Module = {
   name: 'welcome',
@@ -18,7 +30,14 @@ export const welcome: Module = {
     .addSubcommand((c) => c.setName('setup').setDescription('Configure the welcome message')
       .addChannelOption((o) => o.setName('channel').setDescription('Welcome channel').setRequired(true).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement))
       .addStringOption((o) => o.setName('title').setDescription('Title. Variables: {user} {username} {server} {count}').setMaxLength(200))
-      .addStringOption((o) => o.setName('message').setDescription('Body. Variables: {user} {username} {server} {count}').setMaxLength(1500)))
+      .addStringOption((o) => o.setName('message').setDescription('Body. Variables: {user} {username} {server} {count}').setMaxLength(1500))
+      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'}))
+      .addStringOption((o) => o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy image/GIF link, or none to reset').setMaxLength(1500)))
+    .addSubcommand((c) => c.setName('design').setDescription('Customize the welcome animation, text and background')
+      .addStringOption((o) => o.setName('title').setDescription('Title. Variables: {user} {username} {server} {count}').setMaxLength(200))
+      .addStringOption((o) => o.setName('message').setDescription('Body. Variables: {user} {username} {server} {count}').setMaxLength(1500))
+      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'}))
+      .addStringOption((o) => o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy image/GIF link, or none to reset').setMaxLength(1500)))
     .addSubcommand((c) => c.setName('goodbye').setDescription('Configure goodbye messages')
       .addBooleanOption((o) => o.setName('enabled').setDescription('Enable').setRequired(true))
       .addChannelOption((o) => o.setName('channel').setDescription('Goodbye channel').addChannelTypes(ChannelType.GuildText))
@@ -38,11 +57,16 @@ export const welcome: Module = {
     async setup(i) {
       requirePerm(i, P.ManageGuild);
       const ch = textChannel(i.options.getChannel('channel', true));
-      const patch: Record<string, unknown> = { enabled: true, channelId: ch.id };
-      const t = i.options.getString('title'), m = i.options.getString('message');
-      if (t) patch.title = t; if (m) patch.message = m;
+      const patch: Record<string, unknown> = { enabled: true, channelId: ch.id, ...welcomeAppearance(i) };
       await updateSection(i.guildId, 'welcome', patch);
       await i.reply({ embeds: [embed('Welcome', `Welcome messages enabled in ${ch}.`)], flags: ephemeral });
+    },
+    async design(i) {
+      requirePerm(i, P.ManageGuild);
+      const patch=welcomeAppearance(i);
+      if(!Object.keys(patch).length)throw new UserError('Choose a title, message, style or media URL to update.');
+      await updateSection(i.guildId,'welcome',patch);
+      await i.reply({embeds:[sectionEmbed('Welcome / Night Drive','Design saved','Use /unhealing welcome preview to see your personalized card. Existing welcome channel and roles are unchanged.')],flags:ephemeral});
     },
     async goodbye(i) {
       requirePerm(i, P.ManageGuild);
@@ -78,8 +102,8 @@ export const welcome: Module = {
     async preview(i) {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).welcome;
-      const v = { user: `${i.user}`, username: i.user.username, server: i.guild.name, count: i.guild.memberCount };
-      await i.reply({ embeds: [sectionEmbed('Welcome / Community',cm.renderTemplate(s.title, v), cm.renderTemplate(s.message, v)).setThumbnail(i.user.displayAvatarURL({ size: 256 })).addFields({name:'Member count',value:String(i.guild.memberCount),inline:true}).setFooter({text:'UNHEALING • Community gateway'})], flags: ephemeral });
+      await i.deferReply({flags:ephemeral});
+      await i.editReply(await welcomePayload(i.member,s,true,true));
     },
   },
 };
