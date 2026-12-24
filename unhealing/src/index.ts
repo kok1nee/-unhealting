@@ -5,7 +5,7 @@ import { prisma } from './db.js';
 import { buildCommand } from './commands/index.js';
 import { buildLegacyMusicCommand } from './commands/music.js';
 import { buildSocialCommand } from './commands/social.js';
-import { initMusic, musicReady, stopMusic } from './services/music/player.js';
+import { initMusic, musicReady, startMusicCompanions, stopMusic } from './services/music/player.js';
 import { registerEvents } from './events/guild.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
 import { startHealth } from './health.js';
@@ -39,6 +39,7 @@ async function main() {
   client.once(Events.ClientReady, async (c) => {
     log.info('ready', { tag: c.user.tag, guilds: c.guilds.cache.size });
     musicReady(c);
+    void startMusicCompanions(c).catch(()=>log.warn('audio companion startup failed; main bot remains online'));
     c.user.setPresence({ activities: [{ name: TAGLINE, type: ActivityType.Watching }] });
     try {
       const rest = new REST().setToken(env.DISCORD_TOKEN);

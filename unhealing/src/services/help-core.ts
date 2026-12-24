@@ -7,7 +7,7 @@ export const helpPages = {
     ['Staff', 'Security, moderation and server configuration.'] ] },
   music: { label: 'Music', icon: '🎧', description: 'Join a voice channel before playing music.', items: [
     ['/unhealing music play', 'Search by song or supported link.'], ['/unhealing music nowplaying', 'Open your playback controls.'],
-    ['/unhealing music queue', 'Browse the queue.'], ['/unhealing music pause / resume', 'Pause or resume playback.'],
+    ['/unhealing music queue', 'Browse your voice room queue.'], ['/unhealing music rooms', 'View active visible rooms and available audio instances.'], ['/unhealing music pause / resume', 'Pause or resume playback.'],
     ['/unhealing music skip / stop', 'Skip a track or stop the session.'], ['/unhealing music volume / loop', 'Adjust volume and repeat mode.'],
     ['lowkey!p song name', 'Quick text command.'] ] },
   community: { label: 'Community', icon: '👥', description: 'Connect with the community.', items: [

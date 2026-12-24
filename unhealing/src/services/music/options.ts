@@ -1,12 +1,12 @@
 // Pure configuration and compatibility helpers, independent of Discord or Lavalink.
 export interface MusicNode { host: string; port: number; password: string; secure: boolean; name: string }
-export const musicActions = ['play','join','leave','pause','resume','skip','stop','queue','nowplaying','volume','loop','shuffle','seek','remove','move','clear','247','autoplay'] as const;
+export const musicActions = ['play','join','leave','pause','resume','skip','stop','queue','nowplaying','volume','loop','shuffle','seek','remove','move','clear','247','autoplay','rooms'] as const;
 export type MusicAction = typeof musicActions[number];
 export function musicShortcut(input: string): string {
   const m = /^([^\s]+)([\s\S]*)$/.exec(input.trim());
   if (!m) return input;
   const first = m[1].toLowerCase();
-  const aliases: Record<string,string> = { np: 'nowplaying', disconnect: 'leave' };
+  const aliases: Record<string,string> = { p: 'play', np: 'nowplaying', disconnect: 'leave' };
   const action = aliases[first] ?? first;
   return (musicActions as readonly string[]).includes(action) ? `music ${action}${m[2]}` : input;
 }
