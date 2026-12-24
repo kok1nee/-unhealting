@@ -5,7 +5,7 @@ import { musicActions } from '../services/music/options.js';
 import type { Module, Handler } from './util.js';
 
 const descriptions: Record<typeof musicActions[number], string> = {
-  play:'Play a song or add tracks to the queue',join:'Join your voice channel',leave:'Disconnect from voice',pause:'Pause playback',resume:'Resume playback',skip:'Skip the current track',stop:'Stop and clear playback',queue:'Show the music queue',nowplaying:'Show the current track and player controls',volume:'Set playback volume',loop:'Set loop mode',shuffle:'Shuffle queued tracks',seek:'Seek to a time in the current track',remove:'Remove a track from the queue',move:'Move a queued track',clear:'Clear queued tracks',247:'Stay connected when the queue ends',autoplay:'Toggle related-track autoplay',
+  play:'Play a song or add tracks to the queue',join:'Join your voice channel',leave:'Disconnect from voice',pause:'Pause playback',resume:'Resume playback',skip:'Skip the current track',stop:'Stop and clear playback',queue:'Show the music queue',nowplaying:'Show the current track and player controls',volume:'Set playback volume',loop:'Set loop mode',shuffle:'Shuffle queued tracks',seek:'Seek to a time in the current track',remove:'Remove a track from the queue',move:'Move a queued track',clear:'Clear queued tracks',247:'Stay connected when the queue ends',autoplay:'Toggle related-track autoplay',rooms:'Show your visible music rooms and ready audio bots',
 };
 function define(name:typeof musicActions[number], c:SlashCommandSubcommandBuilder) {
   c.setName(name).setDescription(descriptions[name]);

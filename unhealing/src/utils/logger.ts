@@ -2,7 +2,7 @@ const levels = { debug: 10, info: 20, warn: 30, error: 40 } as const;
 type Level = keyof typeof levels;
 
 const secrets = () =>
-  [process.env.DISCORD_TOKEN, process.env.DATABASE_URL].filter((s): s is string => !!s && s.length > 8);
+  [process.env.DISCORD_TOKEN, process.env.DATABASE_URL, process.env.MUSIC_BOT_TOKEN_1, process.env.MUSIC_BOT_TOKEN_2, process.env.MUSIC_BOT_TOKEN_3].filter((s): s is string => !!s && s.length > 8);
 
 export function redact(text: string): string {
   let out = text;
