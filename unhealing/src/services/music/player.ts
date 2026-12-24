@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Events, GatewayDispatchEvents, PermissionFlagsBits as P, type Client, type GuildMember, type Guild, type User, type Message, type ButtonInteraction } from 'discord.js';
-import { embed } from '../../theme.js';
+import { embed, sectionEmbed } from '../../theme.js';
+import { displayText, progressBar, httpsArtwork, podium } from '../visual-core.js';
 import { UserError } from '../../utils/errors.js';
 import { log } from '../../utils/logger.js';
 import { configuredNodes, duration, normalizeQuery, queueRoom, type MusicNode } from './options.js';
@@ -52,30 +53,32 @@ async function close(s:Session) {
 }
 function engine(client:Client) { const e=engines.get(client); if(!e) throw new UserError('Music is not configured. Ask the bot host to configure Lavalink.'); return e; }
 function connected(e:Engine) { if(![...e.nodeMap.values()].some(n=>n.connected)) throw new UserError('Music server unavailable. Check the Lavalink node and try again.'); }
-function text(s:unknown, max=180) { return String(s||'Unknown').replace(/[@`]/g,'').slice(0,max); }
-function trackName(t?:Track|null) { return `${text(t?.info.title)} — ${text(t?.info.author,100)}`; }
+function text(s:unknown, max=120) { return displayText(s,max); }
+function trackName(t?:Track|null) { return `${text(t?.info.title,90)} — ${text(t?.info.author,60)}`; }
 function controls(s:Session) {
   const p=s.player;
-  const b=(id:string,label:string,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(`music:${s.id}:${id}`).setLabel(label).setStyle(style);
-  return [new ActionRowBuilder<ButtonBuilder>().addComponents(b(p.paused?'resume':'pause',p.paused?'Resume':'Pause',ButtonStyle.Primary),b('skip','Skip'),b('stop','Stop',ButtonStyle.Danger),b('queue','Queue'),b('shuffle','Shuffle')),
-    new ActionRowBuilder<ButtonBuilder>().addComponents(b('loop','Loop'),b('down','Vol -'),b('up','Vol +'),b('leave','Leave'))];
+  const b=(id:string,label:string,emoji:string,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(`music:${s.id}:${id}`).setLabel(label).setEmoji(emoji).setStyle(style);
+  return [new ActionRowBuilder<ButtonBuilder>().addComponents(b(p.paused?'resume':'pause',p.paused?'Resume':'Pause',p.paused?'▶️':'⏸️',ButtonStyle.Primary),b('skip','Skip','⏭️'),b('stop','Stop','⏹️',ButtonStyle.Danger),b('queue','Queue','📋'),b('shuffle','Shuffle','🔀')),
+    new ActionRowBuilder<ButtonBuilder>().addComponents(b('loop','Loop','🔁'),b('down','Vol −','🔉'),b('up','Vol +','🔊'),b('leave','Leave','🚪'))];
 }
 function nowPlaying(s:Session) {
-  const p=s.player,t=p.current; if(!t) return {embeds:[embed('Music','Nothing is playing.')],components:[]};
+  const p=s.player,t=p.current; if(!t) return {embeds:[sectionEmbed('Audio','Nothing playing','Use /unhealing music play to start.')],components:[]};
   const length=t.info.length??0, pos=p.position??0;
-  const progress=length>0?Math.max(0,Math.min(12,Math.round(12*pos/length))):0;
-  const e=embed('Now playing',trackName(t)).addFields(
-    {name:'Playback',value:p.paused?'Paused':'Playing',inline:true},{name:'Volume',value:`${s.volume}%`,inline:true},{name:'Loop',value:s.loop,inline:true},
-    {name:'Progress',value:t.info.isStream?'Live':`${'■'.repeat(progress)}${'□'.repeat(12-progress)} ${duration(pos)} / ${duration(length)}`},
-    {name:'Queue',value:`${p.queue.length} track(s)`,inline:true});
-  const art=t.info.artworkUrl||t.info.thumbnail; if(art&&/^https?:\/\//i.test(art)) { try{e.setThumbnail(art);}catch{/* ignore invalid artwork */} }
+  const position=Number.isFinite(pos)?Math.max(0,pos):0, total=Number.isFinite(length)?Math.max(0,length):0;
+  const e=sectionEmbed('Audio / Now playing',text(t.info.title,120),'**'+text(t.info.author,100)+'**\n'+(p.paused?'Paused':'Playing')+'  ·  <#'+p.voiceChannel+'>').addFields(
+    {name:'Playback position',value:t.info.isStream?'🔴 Live stream':`\`${duration(position)}  ${progressBar(position,total)}  ${duration(total)}\``},
+    {name:'Volume',value:`${s.volume}%`,inline:true},{name:'Loop',value:s.loop==='none'?'Off':s.loop==='track'?'Track':'Queue',inline:true},{name:'Up next',value:`${p.queue.length} track(s)`,inline:true},
+    {name:'Mode',value:`Autoplay ${s.autoplay?'on':'off'} · 24/7 ${s.stay?'on':'off'}`});
+  const requester=t.info.requester?.id;if(requester&&/^\d{15,25}$/.test(requester))e.addFields({name:'Requested by',value:'<@'+requester+'>',inline:true});
+  const art=httpsArtwork(t.info.artworkUrl)||httpsArtwork(t.info.thumbnail);if(art){try{e.setThumbnail(art);}catch{/* ignore invalid artwork */}}
+  e.setFooter({text:'UNHEALING AUDIO / V4 • Controls are limited to listeners in this voice channel'});
   return {embeds:[e],components:controls(s)};
 }
 function queueView(s:Session,page=1) {
-  const p=s.player, pages=Math.max(1,Math.ceil(p.queue.length/10));
+  const p=s.player,pages=Math.max(1,Math.ceil(p.queue.length/10));
   if(page<1||page>pages) throw new UserError(`Choose a page from 1 to ${pages}.`);
-  const lines=p.queue.slice((page-1)*10,page*10).map((t,i)=>`${(page-1)*10+i+1}. ${trackName(t)}`);
-  return embed('Music queue',`**Now:** ${p.current?trackName(p.current):'Nothing'}\n\n${lines.join('\n')||'Queue is empty.'}\n\nPage ${page}/${pages} · ${p.queue.length} queued`);
+  const lines=p.queue.slice((page-1)*10,page*10).map((t,i)=>`\`${podium((page-1)*10+i)}\`  ${trackName(t)}`);
+  return sectionEmbed('Audio / Queue','Up next',`**Now playing**\n${p.current?trackName(p.current):'Nothing'}\n\n${lines.join('\n')||'Queue is empty.'}`).setFooter({text:`UNHEALING AUDIO • Page ${page}/${pages} • ${p.queue.length} queued`});
 }
 async function refresh(s:Session, create=false) {
   if(active(s.player)!==s||!s.player.current) return;

@@ -4,7 +4,7 @@ import {
 } from 'discord.js';
 import { prisma } from '../db.js';
 import { UserError } from '../utils/errors.js';
-import { embed } from '../theme.js';
+import { embed, sectionEmbed } from '../theme.js';
 import { levelFromXp } from './leveling.js';
 
 /** Uniform sampling without replacement. */
@@ -24,7 +24,7 @@ export function parseDuration(input: string): number {
 }
 
 const row = (id: string, disabled = false) => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId(`gw:enter:${id}`).setLabel('Enter').setStyle(ButtonStyle.Secondary).setDisabled(disabled));
+  new ButtonBuilder().setCustomId(`gw:enter:${id}`).setLabel('Enter').setEmoji('🎁').setStyle(ButtonStyle.Secondary).setDisabled(disabled));
 
 export async function createGiveaway(channel: GuildTextBasedChannel, host: GuildMember, o: { prize: string; durationMs: number; winners: number; requiredRoleId?: string | null; minLevel?: number }) {
   if (o.winners < 1 || o.winners > 20) throw new UserError('Winners must be 1 to 20.');
@@ -39,7 +39,7 @@ export async function createGiveaway(channel: GuildTextBasedChannel, host: Guild
 
 export function giveawayEmbed(g: { prize: string; winnerCount: number; endsAt: Date; hostId: string; status: string; winners: string[]; requiredRoleId: string | null; minLevel: number }, entries: number) {
   const ts = Math.floor(g.endsAt.getTime() / 1000);
-  const e = embed(`Giveaway · ${g.prize}`, g.status === 'ACTIVE'
+  const e = sectionEmbed('Community / Giveaway',`Giveaway · ${g.prize}`, g.status === 'ACTIVE'
     ? `Press **Enter** to join.\nEnds <t:${ts}:R> (<t:${ts}:f>)`
     : g.status === 'CANCELLED' ? 'This giveaway was cancelled.' : `Ended.\nWinners: ${g.winners.length ? g.winners.map((w) => `<@${w}>`).join(', ') : 'no valid entries'}`);
   e.addFields({ name: 'Winners', value: String(g.winnerCount), inline: true }, { name: 'Entries', value: String(entries), inline: true }, { name: 'Host', value: `<@${g.hostId}>`, inline: true });
