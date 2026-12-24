@@ -19,8 +19,8 @@ export async function handleJoin(member: GuildMember) {
   const ch = member.guild.channels.cache.get(s.channelId);
   if (!ch?.isTextBased()) return;
   const vars = { user: `${member}`, username: member.user.username, server: member.guild.name, count: member.guild.memberCount };
-  const e = sectionEmbed('Community',renderTemplate(s.title, vars), renderTemplate(s.message, vars)).setThumbnail(member.displayAvatarURL({ size: 256 }))
-    .addFields({ name: 'Member', value: `#${member.guild.memberCount}`, inline: true });
+  const e = sectionEmbed('Welcome / Community',renderTemplate(s.title, vars), renderTemplate(s.message, vars)).setThumbnail(member.displayAvatarURL({ size: 256 }))
+    .addFields({ name: 'Member count', value: String(member.guild.memberCount), inline: true }).setFooter({text:'UNHEALING • Community gateway'});
   await (ch as GuildTextBasedChannel).send({ embeds: [e], allowedMentions: { users: [member.id] } }).catch(() => undefined);
 }
 export async function handleLeave(member: GuildMember | PartialGuildMember) {
@@ -34,7 +34,7 @@ export async function handleLeave(member: GuildMember | PartialGuildMember) {
 }
 
 export const verifyRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('verify:go').setLabel('Verify').setEmoji('✅').setStyle(ButtonStyle.Secondary));
+  new ButtonBuilder().setCustomId('verify:go').setLabel('Verify membership').setStyle(ButtonStyle.Primary));
 export async function verify(member: GuildMember) {
   const s = (await getSettings(member.guild.id)).welcome;
   if (!s.verificationRoleId) throw new UserError('Verification is not configured.');
@@ -45,10 +45,10 @@ export async function verify(member: GuildMember) {
 // ---------------- tickets ----------------
 
 export const ticketPanelRow = (choices: readonly string[] = DEFAULT_TICKET_CHOICES) => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('How can we assist you?').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
+  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('Select a support category').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
 export const ticketControlRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setEmoji('📌').setStyle(ButtonStyle.Secondary),
-  new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger));
+  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim ticket').setStyle(ButtonStyle.Primary),
+  new ButtonBuilder().setCustomId('tk:close').setLabel('Close ticket').setStyle(ButtonStyle.Danger));
 
 export async function isTicketStaff(member: GuildMember): Promise<boolean> {
   const s = (await getSettings(member.guild.id)).tickets;
@@ -79,7 +79,7 @@ export async function openTicket(member: GuildMember, subject: string, requireCh
         permissionOverwrites: overwrites, topic: `Ticket #${number} · opener ${member.id}`,
       }).catch(async (e) => { await prisma.ticket.delete({ where: { id: ticket.id } }); throw e; });
       await prisma.ticket.update({ where: { id: ticket.id }, data: { channelId: ch.id } });
-      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [sectionEmbed('Support center',`Ticket #${number}`, subject ? '**Category:** ' + subject + '\n\nDescribe your issue and staff will respond.' : 'Describe your issue and staff will respond.')], components: [ticketControlRow()],
+      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [sectionEmbed('Support / Private workspace',`Ticket #${String(number).padStart(4,'0')}`,'Describe your request clearly. Staff will respond here.').addFields({name:'Category',value:subject||'General support',inline:true},{name:'Opened by',value:`${member}`,inline:true},{name:'Status',value:'Open',inline:true}).setFooter({text:'UNHEALING SUPPORT • Only authorized participants have access'})], components: [ticketControlRow()],
         allowedMentions: { users: [member.id], roles: s.staffRoleId ? [s.staffRoleId] : [] } });
       return { ticket, channel: ch };
     } catch (e: any) { if (e?.code !== 'P2002') throw e; }

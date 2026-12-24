@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { ZodError } from 'zod';
-import { embed } from '../theme.js';
+import { embed, sectionEmbed as panelEmbed } from '../theme.js';
+import { PANEL_SECTIONS, settingsSnapshot } from '../services/panel-core.js';
 import { getSettings, schemas, setChannels, updateSection, type SectionName } from '../config/settings.js';
 import { UserError } from '../utils/errors.js';
 import { type Module, requireAdmin, requireOwner, requirePerm, P, ephemeral } from './util.js';
@@ -18,33 +19,37 @@ export function coerce(raw: string): unknown {
   try { return JSON.parse(t); } catch { return t; }
 }
 
-async function sectionEmbed(guildId: string, section: SectionName) {
-  const s = await getSettings(guildId);
-  const body = Object.entries(s[section] as Record<string, unknown>).map(([k, v]) => `\`${k}\` = ${JSON.stringify(v)}`).join('\n').slice(0, 3800);
-  return embed(`Dashboard · ${section}`, body);
+async function settingsPanel(guildId: string, section: SectionName) {
+  const values=(await getSettings(guildId))[section] as Record<string,unknown>;
+  const meta=PANEL_SECTIONS[section]??{label:section,description:'Module settings',icon:'⚙️'};
+  const status=typeof values.enabled==='boolean'?(values.enabled?'Enabled':'Disabled'):'Configured';
+  const e=panelEmbed('Control center',meta.label,meta.description+'\n\n**'+status+'**\n\n'+settingsSnapshot(values)).setFooter({text:'UNHEALING • Staff settings / Use admin set to change values'});
+  const rows:ActionRowBuilder<any>[]=[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('dash:section').setPlaceholder('Open a settings module').addOptions(SECTIONS.map(s=>({label:PANEL_SECTIONS[s]?.label??s,description:PANEL_SECTIONS[s]?.description??'Settings',value:s,default:s===section}))))];
+  const buttons=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('dash:refresh:'+section).setLabel('Refresh').setStyle(ButtonStyle.Secondary));
+  if(hasEnabled(section))buttons.addComponents(new ButtonBuilder().setCustomId('dash:toggle:'+section).setLabel(values.enabled?'Disable module':'Enable module').setStyle(values.enabled?ButtonStyle.Danger:ButtonStyle.Success));
+  rows.push(buttons);
+  return {embeds:[e],components:rows};
 }
-const components = (section: SectionName, hasEnabled: boolean) => {
-  const rows: ActionRowBuilder<any>[] = [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder().setCustomId('dash:section').setPlaceholder('Choose a section').addOptions(SECTIONS.map((s) => ({ label: s, value: s, default: s === section })))) ];
-  if (hasEnabled) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`dash:toggle:${section}`).setLabel('Toggle enabled').setStyle(ButtonStyle.Secondary)));
-  return rows;
-};
 const hasEnabled = (s: SectionName) => 'enabled' in (schemas[s] as any).shape;
 
 export async function handleDashSelect(i: StringSelectMenuInteraction<'cached'>) {
   requireAdmin(i);
   const section = i.values[0] as SectionName;
   if (!SECTIONS.includes(section)) throw new UserError('Unknown section.');
-  await i.update({ embeds: [await sectionEmbed(i.guildId, section)], components: components(section, hasEnabled(section)) });
+  await i.update(await settingsPanel(i.guildId, section));
 }
 export async function handleDashButton(i: ButtonInteraction<'cached'>) {
   requireAdmin(i);
-  const section = i.customId.split(':')[2] as SectionName;
+  const [,action,rawSection]=i.customId.split(':');
+  const section=rawSection as SectionName;
+  if(!SECTIONS.includes(section))throw new UserError('Unknown section.');
+  if(action==='refresh'){await i.update(await settingsPanel(i.guildId,section));return;}
+  if(action!=='toggle')throw new UserError('Unknown dashboard control.');
   if (section === 'security') requireOwner(i as unknown as import('./util.js').Ctx);
   if (!SECTIONS.includes(section) || !hasEnabled(section)) throw new UserError('Nothing to toggle.');
   const cur = (await getSettings(i.guildId))[section] as { enabled: boolean };
   await updateSection(i.guildId, section, { enabled: !cur.enabled });
-  await i.update({ embeds: [await sectionEmbed(i.guildId, section)], components: components(section, true) });
+  await i.update(await settingsPanel(i.guildId,section));
 }
 
 export const admin: Module = {
@@ -68,7 +73,7 @@ export const admin: Module = {
     async dashboard(i) {
       requireAdmin(i);
       if ('isPrefix' in i) throw new UserError('The dashboard uses private buttons and menus: run /unhealing admin dashboard.');
-      await i.reply({ embeds: [await sectionEmbed(i.guildId, 'security')], components: components('security', true), flags: ephemeral });
+      await i.reply({ ...await settingsPanel(i.guildId,'security'), flags: ephemeral });
     },
     async set(i) {
       requireAdmin(i);

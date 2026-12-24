@@ -5,10 +5,10 @@ import type { Module } from './util.js';
 
 export function helpPayload(raw: unknown, userId: string) {
   const key = readHelpPage(raw), p = helpPages[key];
-  const e = sectionEmbed('Command center', p.label, p.description).setFooter({ text: 'UNHEALING • Select a module below • V4' });
+  const e = sectionEmbed('Command center', p.label, p.description+'\n\n-# Choose a module using the menu.').setFooter({ text: 'UNHEALING / COMMAND DIRECTORY' });
   for (const [name, value] of p.items) e.addFields({ name, value });
   const options = (Object.keys(helpPages) as HelpPage[]).map(value => ({ label: helpPages[value].label, value, emoji: { name: helpPages[value].icon }, default: key === value }));
-  const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(`help:select:${userId}`).setPlaceholder('Explore a module').setMinValues(1).setMaxValues(1).addOptions(options));
+  const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(`help:select:${userId}`).setPlaceholder('Navigate to a module').setMinValues(1).setMaxValues(1).addOptions(options));
   return { embeds: [e], components: [row], allowedMentions: { parse: [] as never[] } };
 }
 export const help: Module = {

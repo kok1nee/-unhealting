@@ -1,3 +1,4 @@
+import { categoryHint } from './panel-core.js';
 export const DEFAULT_TICKET_CHOICES = ['General Support', 'Report a Member', 'Ban Appeal', 'Staff Application', 'Partnership', 'Other'] as const;
 export const DEFAULT_TICKET_TITLE = 'How can we assist you?';
 export const DEFAULT_TICKET_MESSAGE = 'Select a category below to open a private ticket.';
@@ -18,5 +19,5 @@ const icons: Record<string, string> = {
   'Staff Application': '🛡️', Partnership: '🤝', Other: '❓',
 };
 export function ticketChoiceOptions(choices: readonly string[]) {
-  return choices.map(label => ({ label, value: label, ...(Object.hasOwn(icons, label) ? { emoji: { name: icons[label] } } : {}) }));
+  return choices.map(label => ({ label, value: label, ...(categoryHint(label)?{description:categoryHint(label)}:{}), ...(Object.hasOwn(icons, label) ? { emoji: { name: icons[label] } } : {}) }));
 }
