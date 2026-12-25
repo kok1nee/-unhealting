@@ -107,7 +107,7 @@ def render(data):
         # Cinematic pixel-art HUD, restrained so the original artwork remains visible.
         d.rectangle((0,0,W-1,1),fill=PINK);d.line((0,2,0,SCENE),fill=PINK,width=2);d.line((W-1,2,W-1,SCENE),fill=CYAN,width=2)
         top=(16,14,252,43);d.rounded_rectangle(top,5,fill='#170c25',outline='#e6428a',width=1)
-        d.text((27,28),'UNHEALING  //  NIGHT DRIVE',font=font(12,True,True),fill=WHITE,anchor='lm')
+        d.text((27,28),'UNHEALING  //  AFTERHOURS',font=font(12,True,True),fill=WHITE,anchor='lm')
         d.rounded_rectangle((W-132,14,W-16,43),5,fill='#100d22',outline='#3cbecb',width=1)
         d.ellipse((W-121,25,W-114,32),fill=CYAN if i%3!=0 else '#2c697f');d.text((W-104,28),'WELCOME',font=font(13,True,True),fill=WHITE,anchor='lm')
         # Lower panel, isolated from animation so text is always legible.

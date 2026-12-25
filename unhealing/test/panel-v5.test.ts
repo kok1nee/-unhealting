@@ -22,6 +22,6 @@ test('ticket V2 panel preserves exact select values and disables pings',()=>{
  const row=new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('tk:select').addOptions({label:'Custom',value:'Custom'}));
  const p=publicPanel('support','Custom title','Custom message',row,true);
  assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.deepEqual(p.allowedMentions,{parse:[]});assert.equal(p.embeds,undefined);
- const json=JSON.stringify(p.components);assert.match(json,/tk:select/);assert.match(json,/Custom title/);assert.match(json,/Custom message/);assert.match(json,/"value":"Custom"/);assert.match(json,/attachment:\/\/support.png/);
+ const json=JSON.stringify(p.components);assert.match(json,/tk:select/);assert.match(json,/Custom title/);assert.match(json,/Custom message/);assert.match(json,/"value":"Custom"/);assert.match(json,/attachment:\/\/support.gif/);
  assert.equal(p.files?.length,1);
 });

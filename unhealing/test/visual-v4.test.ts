@@ -26,9 +26,9 @@ test('command center pages are fixed and do not accept injected keys', () => {
 });
 test('refresh mode applies only to read-only views', () => {
   for (const v of ['overview','music','incidents'] as const) assert.ok(liveView(v));
-  for (const v of ['security','tickets','welcome','economy','casino'] as const) assert.equal(liveView(v), false);
+  for (const v of ['security','tickets','welcome','economy'] as const) assert.equal(liveView(v), false);
 });
-const model: DashboardModel = { guildName: 'Test', memberCount: 15, csrf: 'test-token', view: 'tickets', settings: { security: {}, moderation: {}, welcome: {}, economy: {}, casino: {}, leveling: {}, tickets: { panelTitle: '<script>bad</script>', panelMessage: '<b>test</b>', choices: ['General Support', '<img src=x>'] } }, allowedSecurity: [], permissions: [], backupAt: null, trusted: 0, locked: false, music: { connected: 1, total: 1 }, incidents: [] };
+const model: DashboardModel = { guildName: 'Test', memberCount: 15, csrf: 'test-token', view: 'tickets', settings: { security: {}, moderation: {}, welcome: {}, economy: {}, leveling: {}, tickets: { panelTitle: '<script>bad</script>', panelMessage: '<b>test</b>', choices: ['General Support', '<img src=x>'] } }, allowedSecurity: [], permissions: [], backupAt: null, trusted: 0, locked: false, music: { connected: 1, total: 1 }, incidents: [] };
 test('ticket preview escapes custom values and retains settings forms', () => {
   const html = renderPanel(model); assert.match(html, /Ticket panel preview/); assert.match(html, /&lt;script&gt;bad&lt;\/script&gt;/); assert.ok(!html.includes('<img src=x>')); assert.match(html, /name="csrf" value="test-token"/);
 });

@@ -11,7 +11,7 @@ const MAX_OUTPUT=6_000_000;
 let rendering=false;
 
 /** Byte-capped downloads from validated media URLs; do not follow redirects. */
-async function getImage(url:string,maxBytes:number,allowed:(s:string)=>boolean):Promise<string|undefined>{
+export async function getImage(url:string,maxBytes:number,allowed:(s:string)=>boolean):Promise<string|undefined>{
   if(!allowed(url))return undefined;
   try{
     const r=await fetch(url,{signal:AbortSignal.timeout(3000),redirect:'error',headers:{Accept:'image/gif,image/png,image/jpeg,image/webp'}});

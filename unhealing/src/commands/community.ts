@@ -1,6 +1,7 @@
 import { ChannelType, type GuildTextBasedChannel } from 'discord.js';
 import { embed, sectionEmbed, fmt } from '../theme.js';
-import { progressBar, podium, displayText } from '../services/visual-core.js';
+import { progressBar, progressPercent, podium, displayText } from '../services/visual-core.js';
+import { identityCard } from '../services/identity-card.js';
 import { getSettings, updateSection } from '../config/settings.js';
 import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
@@ -160,10 +161,12 @@ export const level: Module = {
       .addRoleOption((o) => o.setName('role').setDescription('Role').setRequired(true))),
   handlers: {
     async rank(i) {
+      await i.deferReply();
       const u = i.options.getUser('user') ?? i.user;
       const r = await lv.getRank(i.guildId, u.id);
       const e=sectionEmbed('Member / Activity',displayText(u.username,100),'Your progress and standing in this community.').setThumbnail(u.displayAvatarURL({size:256})).addFields({name:'Level',value:String(r.level),inline:true},{name:'Rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},{name:'Total XP',value:fmt(r.xp),inline:true},{name:'Progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`});
-      await i.reply({embeds:[e],allowedMentions:{parse:[]}});
+      const payload=await identityCard(e,u,{guild:i.guild.name,level:String(r.level),rank:r.rank?'#'+r.rank:'Unranked',xp:fmt(r.xp),current:fmt(r.into),target:fmt(r.needed),progress:progressPercent(r.into,r.needed)},i.appPermissions?.has(P.AttachFiles)===true);
+      try{await i.editReply(payload);}catch(err){if(!('files' in payload))throw err;await i.editReply({embeds:[e],allowedMentions:{parse:[]}});}
     },
     async leaderboard(i) {
       const rows = await lv.levelBoard(i.guildId);

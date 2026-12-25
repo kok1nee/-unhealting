@@ -1,6 +1,8 @@
+import { PermissionFlagsBits as P } from 'discord.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ButtonInteraction } from 'discord.js';
 import { embed, sectionEmbed, fmt, CURRENCY } from '../theme.js';
-import { progressBar, displayText, podium } from '../services/visual-core.js';
+import { progressBar, progressPercent, displayText, podium } from '../services/visual-core.js';
+import { identityCard } from '../services/identity-card.js';
 import { getRank } from '../services/leveling.js';
 import * as eco from '../services/economy.js';
 import * as casino from '../services/casino.js';
@@ -37,12 +39,13 @@ export const economy: Module = {
       await i.deferReply({flags:ephemeral});
       const u=i.user;
       const [w,r]=await Promise.all([eco.getWallet(i.guildId,u.id),getRank(i.guildId,u.id)]);
-      const e=sectionEmbed('Member / Profile',displayText(u.username,100),'Wallet, server activity and level progress.').setThumbnail(u.displayAvatarURL({size:256})).addFields(
+      const e=sectionEmbed('Member / Profile',displayText(u.username,100),'**MEMBER IDENTITY**  /  Wallet and server activity.').setThumbnail(u.displayAvatarURL({size:256})).addFields(
         {name:'Wallet',value:`**${fmt(w.balance)}** ${CURRENCY}`,inline:true},
         {name:'Level',value:String(r.level),inline:true},{name:'Server rank',value:r.rank?'#'+r.rank:'Unranked',inline:true},
         {name:'Level progress',value:`\`${progressBar(r.into,r.needed)}\`  ${fmt(r.into)} / ${fmt(r.needed)} XP`},
         {name:'Total XP',value:fmt(r.xp),inline:true});
-      await i.editReply({embeds:[e],allowedMentions:{parse:[]}});
+      const payload=await identityCard(e,u,{guild:i.guild.name,level:String(r.level),rank:r.rank?'#'+r.rank:'Unranked',xp:fmt(r.xp),balance:fmt(w.balance),current:fmt(r.into),target:fmt(r.needed),progress:progressPercent(r.into,r.needed)},i.appPermissions?.has(P.AttachFiles)===true||'isPrefix' in i);
+      try{await i.editReply(payload);}catch(err){if(!('files' in payload))throw err;await i.editReply({embeds:[e],allowedMentions:{parse:[]}});}
     },
     async daily(i) { const r = await eco.claimDaily(i.guildId, i.user.id); await i.reply({ embeds: [embed('Daily reward', `+**${fmt(r.amount)}** ${CURRENCY}\nBalance: **${fmt(r.balance)}**`)] }); },
     async work(i) { const r = await eco.claimWork(i.guildId, i.user.id); await i.reply({ embeds: [embed('Work', `You earned **${fmt(r.amount)}** ${CURRENCY}.\nBalance: **${fmt(r.balance)}**`)] }); },

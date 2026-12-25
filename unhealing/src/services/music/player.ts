@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Client, Events, GatewayDispatchEvents, GatewayIntentBits, ActivityType, PermissionFlagsBits as P, type GuildMember, type Guild, type User, type Message, type ButtonInteraction } from 'discord.js';
 import { embed, sectionEmbed } from '../../theme.js';
-import { displayText, progressBar, httpsArtwork, podium } from '../visual-core.js';
+import { displayText, progressBar, progressPercent, httpsArtwork, podium } from '../visual-core.js';
 import { UserError } from '../../utils/errors.js';
 import { log } from '../../utils/logger.js';
 import { configuredNodes, duration, normalizeQuery, queueRoom, type MusicNode } from './options.js';
@@ -101,20 +101,20 @@ function nowPlaying(s:Session) {
   const p=s.player,t=p.current; if(!t) return {embeds:[sectionEmbed('Audio','Nothing playing','Use /unhealing music play to start.')],components:[]};
   const length=t.info.length??0, pos=p.position??0;
   const position=Number.isFinite(pos)?Math.max(0,pos):0, total=Number.isFinite(length)?Math.max(0,length):0;
-  const e=sectionEmbed('Audio / Now playing',text(t.info.title,120),'**'+text(t.info.author,100)+'**\n'+(p.paused?'**Paused**':'**Playing**')+'  ·  <#'+s.voiceId+'>').addFields(
-    {name:'Timeline',value:t.info.isStream?'Live stream':`\`${progressBar(position,total,18)}\`\n${duration(position)}  /  ${duration(total)}`} ,
+  const e=sectionEmbed('Audio / AFTERHOURS FM',text(t.info.title,120),'**'+text(t.info.author,100)+'**\n\n'+(p.paused?'⏸  **PAUSED**':'▶  **NOW PLAYING**')+'  ·  <#'+s.voiceId+'>',p.paused?'warn':'base').addFields(
+    {name:'PLAYBACK / TIMELINE',value:t.info.isStream?'🔴 Live stream':`**${duration(position)}** / ${duration(total)}  ·  ${progressPercent(position,total)}%\n\`${progressBar(position,total,22)}\``} ,
     {name:'Volume',value:`${s.volume}%`,inline:true},{name:'Loop',value:s.loop==='none'?'Off':s.loop==='track'?'Track':'Queue',inline:true},{name:'Up next',value:`${p.queue.length} track(s)`,inline:true},
     {name:'Assigned player',value:roomName(s),inline:true},{name:'Mode',value:`Autoplay ${s.autoplay?'on':'off'} · 24/7 ${s.stay?'on':'off'}`});
   const requester=t.info.requester?.id;if(requester&&/^\d{15,25}$/.test(requester))e.addFields({name:'Requested by',value:'<@'+requester+'>',inline:true});
-  const art=httpsArtwork(t.info.artworkUrl)||httpsArtwork(t.info.thumbnail);if(art){try{e.setThumbnail(art);}catch{/* ignore invalid artwork */}}
-  e.setFooter({text:'UNHEALING AUDIO • Independent room / listener controls'});
+  const cover=httpsArtwork(t.info.artworkUrl),thumb=httpsArtwork(t.info.thumbnail);if(cover||thumb){try{if(cover)e.setImage(cover);else if(thumb)e.setThumbnail(thumb);}catch{/* ignore invalid artwork */}}
+  e.setFooter({text:'AFTERHOURS FM  /  YOUR ROOM • YOUR QUEUE'});
   return {embeds:[e],components:controls(s)};
 }
 function queueView(s:Session,page=1) {
   const p=s.player,pages=Math.max(1,Math.ceil(p.queue.length/10));
   if(page<1||page>pages) throw new UserError(`Choose a page from 1 to ${pages}.`);
   const lines=p.queue.slice((page-1)*10,page*10).map((t,i)=>`\`${podium((page-1)*10+i)}\`  ${trackName(t)}`);
-  return sectionEmbed('Audio / Queue','Up next',`<#${s.voiceId}> · ${roomName(s)}\n\n**Now playing**\n${p.current?trackName(p.current):'Nothing'}\n\n${lines.join('\n')||'Queue is empty.'}`).setFooter({text:`UNHEALING AUDIO • Page ${page}/${pages} • ${p.queue.length} queued`});
+  return sectionEmbed('Audio / Queue','Queue / Up next',`<#${s.voiceId}> · ${roomName(s)}\n\n**Now playing**\n${p.current?trackName(p.current):'Nothing'}\n\n${lines.join('\n')||'Queue is empty.'}`).setFooter({text:`UNHEALING AUDIO • Page ${page}/${pages} • ${p.queue.length} queued`});
 }
 async function refresh(s:Session, create=false) {
   if(active(s.player)!==s||!s.player.current) return;

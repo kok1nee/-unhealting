@@ -10,7 +10,7 @@ import { log } from '../utils/logger.js';
 import { CSS, renderLogin, renderPanel, readView, viewUrl, liveView, parseFieldValue, type DashboardModel, type View } from './dashboard-ui.js';
 const auth = new DashboardAuth();
 const COOKIE='__Host-unhealing';
-const sections=Object.keys(schemas) as SectionName[];
+const sections:SectionName[]=(Object.keys(schemas) as SectionName[]).filter(s=>s!=='casino');
 const securityFields=['enabled','nukeChannelDeletes','channelDeleteWindowSec','nukeRoleDeletes','nukeBans','nukeWebhooks','nukeWindowSec','punishNukers','autoLockdown','lockdownMinutes','alertOwner','blockUnauthorizedBots','raidJoinCount','raidJoinWindowSec','spamCount','spamWindowSec','repeatCount','blockLinks','linkDenylist'] as const;
 export function issueDashboardCode(guild:Guild, userId:string){
   if(userId!==guild.ownerId)throw new UserError('Only the server owner can access the web dashboard.');
@@ -30,7 +30,7 @@ async function panel(client:Client,guild:Guild,csrf:string,res:ServerResponse,vi
   const me=guild.members.me;
   const required=[['View audit log',P.ViewAuditLog],['Manage roles',P.ManageRoles],['Moderate members',P.ModerateMembers],['Manage channels',P.ManageChannels]] as const;
   const model:DashboardModel={guildName:guild.name,memberCount:guild.memberCount,csrf,view,notice,error,live:live&&liveView(view),refreshedAt:new Date().toISOString(),
-    settings:{security:settings.security,moderation:settings.moderation,welcome:settings.welcome,economy:settings.economy,casino:settings.casino,leveling:settings.leveling,tickets:settings.tickets},
+    settings:{security:settings.security,moderation:settings.moderation,welcome:settings.welcome,economy:settings.economy,leveling:settings.leveling,tickets:settings.tickets},
     allowedSecurity:securityFields,permissions:required.map(([label,p])=>({label,ok:!!me?.permissions.has(p)})),
     backupAt:backups?.createdAt.toISOString()??null,trusted:trust,locked:!!settings.lockdownUntil&&settings.lockdownUntil.getTime()>Date.now(),music:musicStatus(client),
     incidents:incidents.map(i=>({at:i.createdAt.toISOString().replace('T',' ').slice(0,19),kind:i.kind,severity:i.severity,actor:i.actorId,attributed:i.attributed,response:i.response}))};

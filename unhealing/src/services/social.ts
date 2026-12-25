@@ -54,7 +54,7 @@ function checkRate(userId: string) {
   if (!allow(`social:${userId}`, 4, 10_000)) throw new UserError('Slow down! You can use 4 interactions every 10 seconds.');
 }
 async function payload(action: SocialAction, actor: string, target: string, previous?: string) {
-  const e = sectionEmbed('Social',labels[action].title, socialCaption(action, actor, target));
+  const e = sectionEmbed('Social / AFTERHOURS',labels[action].title, socialCaption(action, actor, target));
   const gif = await chooseGif(action, previous);
   const files: AttachmentBuilder[] = [];
   if (gif) {
