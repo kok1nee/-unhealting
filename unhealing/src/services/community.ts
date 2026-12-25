@@ -1,10 +1,8 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ChannelType, PermissionFlagsBits as P, type GuildMember, type GuildTextBasedChannel, type PartialGuildMember, type TextChannel } from 'discord.js';
-import { prisma } from '../db.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits as P, type GuildMember, type GuildTextBasedChannel, type PartialGuildMember } from 'discord.js';
 import { getSettings } from '../config/settings.js';
-import { embed, sectionEmbed } from '../theme.js';
+import { sectionEmbed } from '../theme.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
-import { DEFAULT_TICKET_CHOICES, ticketChoiceOptions } from './ticket-options.js';
 import { classicWelcome, welcomePayload } from './welcome-card.js';
 
 // ---------------- welcome / goodbye ----------------
@@ -44,79 +42,5 @@ export async function verify(member: GuildMember) {
   await member.roles.add(s.verificationRoleId, 'UNHEALING verification').catch(() => { throw new UserError('I cannot assign the verification role. Check my role position.'); });
 }
 
-// ---------------- tickets ----------------
-
-export const ticketPanelRow = (choices: readonly string[] = DEFAULT_TICKET_CHOICES) => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-  new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('Select a support category').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
-export const ticketControlRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
-  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim ticket').setStyle(ButtonStyle.Primary),
-  new ButtonBuilder().setCustomId('tk:close').setLabel('Close ticket').setStyle(ButtonStyle.Danger));
-
-export async function isTicketStaff(member: GuildMember): Promise<boolean> {
-  const s = (await getSettings(member.guild.id)).tickets;
-  return member.permissions.has(P.ManageChannels) || !!(s.staffRoleId && member.roles.cache.has(s.staffRoleId));
-}
-
-export async function openTicket(member: GuildMember, subject: string, requireChoice = false) {
-  const guild = member.guild;
-  const s = (await getSettings(guild.id)).tickets;
-  if (requireChoice && !s.choices.includes(subject)) throw new UserError('This ticket panel is outdated. Use the newest panel.');
-  if (!s.staffRoleId || s.staffRoleId === guild.id || !guild.roles.cache.has(s.staffRoleId)) throw new UserError('Ticket staff role is not configured correctly. Ask an admin to update ticket setup.');
-  const open = await prisma.ticket.count({ where: { guildId: guild.id, openerId: member.id, status: 'OPEN' } });
-  if (open >= s.maxOpenPerUser) throw new UserError('You already have the maximum number of open tickets.');
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const last = await prisma.ticket.aggregate({ where: { guildId: guild.id }, _max: { number: true } });
-    const number = (last._max.number ?? 0) + 1;
-    try {
-      const ticket = await prisma.ticket.create({ data: { guildId: guild.id, number, openerId: member.id, subject: subject.slice(0, 200) } });
-      // Private by default: @everyone denied; only opener, staff and the bot can view.
-      const overwrites = [
-        { id: guild.id, deny: [P.ViewChannel] },
-        { id: member.id, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.AttachFiles] },
-        { id: guild.members.me!.id, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageChannels] },
-        ...(s.staffRoleId ? [{ id: s.staffRoleId, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageMessages] }] : []),
-      ];
-      const ch = await guild.channels.create({
-        name: `ticket-${String(number).padStart(4, '0')}`, type: ChannelType.GuildText, parent: s.categoryId ?? undefined,
-        permissionOverwrites: overwrites, topic: `Ticket #${number} · opener ${member.id}`,
-      }).catch(async (e) => { await prisma.ticket.delete({ where: { id: ticket.id } }); throw e; });
-      await prisma.ticket.update({ where: { id: ticket.id }, data: { channelId: ch.id } });
-      await ch.send({ content: `${member}${s.staffRoleId ? ` <@&${s.staffRoleId}>` : ''}`, embeds: [sectionEmbed('Support / Private workspace',`Ticket #${String(number).padStart(4,'0')}`,'Describe your request clearly. Staff will respond here.').addFields({name:'Category',value:subject||'General support',inline:true},{name:'Opened by',value:`${member}`,inline:true},{name:'Status',value:'Open',inline:true}).setFooter({text:'UNHEALING SUPPORT • Only authorized participants have access'})], components: [ticketControlRow()],
-        allowedMentions: { users: [member.id], roles: s.staffRoleId ? [s.staffRoleId] : [] } });
-      return { ticket, channel: ch };
-    } catch (e: any) { if (e?.code !== 'P2002') throw e; }
-  }
-  throw new UserError('Could not allocate a ticket number; try again.');
-}
-
-export async function claimTicket(channelId: string, staff: GuildMember) {
-  if (!(await isTicketStaff(staff))) throw new UserError('Only staff can claim tickets.');
-  const r = await prisma.ticket.updateMany({ where: { channelId, status: 'OPEN', assigneeId: null }, data: { assigneeId: staff.id } });
-  if (r.count !== 1) throw new UserError('This ticket is already claimed or closed.');
-}
-
-export async function closeTicket(channel: TextChannel, closer: GuildMember) {
-  const t = await prisma.ticket.findFirst({ where: { channelId: channel.id, status: 'OPEN' } });
-  if (!t) throw new UserError('This is not an open ticket.');
-  if (closer.id !== t.openerId && !(await isTicketStaff(closer))) throw new UserError('Only the opener or staff can close this ticket.');
-  const r = await prisma.ticket.updateMany({ where: { id: t.id, status: 'OPEN' }, data: { status: 'CLOSED', closedAt: new Date(), closedBy: closer.id } });
-  if (r.count !== 1) throw new UserError('This ticket is already closed.');
-  const s = (await getSettings(channel.guild.id)).tickets;
-  let transcript: string | null = null;
-  if (s.transcripts) {
-    const msgs = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-    transcript = msgs ? [...msgs.values()].reverse().map((m) => `[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content}${m.attachments.size ? ' [attachments: ' + [...m.attachments.values()].map((a) => a.url).join(', ') + ']' : ''}`).join('\n').slice(0, 900_000) : null;
-    if (transcript) await prisma.ticket.update({ where: { id: t.id }, data: { transcript } });
-  }
-  const logId = (await getSettings(channel.guild.id)).logChannel;
-  const logCh = logId ? channel.guild.channels.cache.get(logId) : null;
-  if (transcript && logCh?.isTextBased()) {
-    await (logCh as GuildTextBasedChannel).send({ embeds: [sectionEmbed('Support transcript',`Ticket #${t.number} closed`, `Opener <@${t.openerId}> · closed by ${closer}`)],
-      files: [{ attachment: Buffer.from(transcript), name: `ticket-${t.number}.txt` }], allowedMentions: { parse: [] } }).catch(() => undefined);
-  }
-  setTimeout(() => void channel.delete(`Ticket closed by ${closer.user.tag}`).catch(() => undefined), 5000);
-  return t;
-}
-
-export const ticketHistory = (guildId: string, userId?: string) =>
-  prisma.ticket.findMany({ where: { guildId, ...(userId ? { openerId: userId } : {}) }, orderBy: { number: 'desc' }, take: 10 });
+// Ticket support is maintained separately from welcomes.
+export {ticketPanelRow,ticketControlRow,ticketOpenModal,ticketCloseModal,ticketStatusEmbed,ticketCategory,isTicketStaff,openTicket,claimTicket,releaseTicket,checkTicketClose,closeTicket,ticketHistory,ticketRecord,privateTranscriptChannel} from './ticket-service.js';
