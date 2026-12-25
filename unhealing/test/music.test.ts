@@ -13,7 +13,7 @@ test('legacy music shortcuts do not alter non-music commands',()=>{
 });
 test('both slash routes register every music handler, without losing other groups',()=>{
   const groups=buildCommand().toJSON().options as unknown as GroupDef[];
-  for(const group of ['security','mod','welcome','giveaway','economy','casino','level','ticket','admin','music']) assert.ok(groups.some(g=>g.name===group),group);
+  for(const group of ['security','mod','welcome','giveaway','economy','level','ticket','admin','music']) assert.ok(groups.some(g=>g.name===group),group);
   const primary=groups.find(g=>g.name==='music')!;
   const alias=buildLegacyMusicCommand().toJSON();
   assert.equal(alias.name,'lowkey');

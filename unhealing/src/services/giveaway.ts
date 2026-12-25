@@ -40,12 +40,12 @@ export async function createGiveaway(channel: GuildTextBasedChannel, host: Guild
 export function giveawayEmbed(g: { prize: string; winnerCount: number; endsAt: Date; hostId: string; status: string; winners: string[]; requiredRoleId: string | null; minLevel: number }, entries: number) {
   const ts = Math.floor(g.endsAt.getTime() / 1000);
   const e = sectionEmbed('Community / Giveaway',g.prize, g.status === 'ACTIVE'
-    ? `**Entries open**  ·  Ends <t:${ts}:R>\nChoose Enter giveaway to participate.`
+    ? `**OPEN FOR ENTRIES**  ·  Ends <t:${ts}:R>\n\nSelect **Enter giveaway** below to participate.`
     : g.status === 'CANCELLED' ? 'This giveaway was cancelled.' : `Ended.\nWinners: ${g.winners.length ? g.winners.map((w) => `<@${w}>`).join(', ') : 'no valid entries'}`);
   e.addFields({ name: 'Winner count', value: String(g.winnerCount), inline: true }, { name: 'Entries', value: String(entries), inline: true }, { name: 'Host', value: `<@${g.hostId}>`, inline: true });
   const req = [g.requiredRoleId && `role <@&${g.requiredRoleId}>`, g.minLevel > 0 && `level ${g.minLevel}+`].filter(Boolean).join(', ');
   if (req) e.addFields({ name: 'Eligibility', value: req });
-  e.addFields({name:g.status==='ACTIVE'?'Closes':'Scheduled end',value:`<t:${ts}:f>`}).setFooter({text:'UNHEALING • Community giveaways'});
+  e.addFields({name:g.status==='ACTIVE'?'Closes':'Scheduled end',value:`<t:${ts}:f>`}).setFooter({text:'AFTERHOURS  /  COMMUNITY REWARDS'});
   return e;
 }
 

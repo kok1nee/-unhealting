@@ -4,7 +4,6 @@ export const PANEL_SECTIONS: Record<string, {label: string; description: string;
   moderation:{label:'Moderation',description:'Staff actions and logging',icon:'⚖️'},
   welcome:{label:'Welcome & access',description:'Member messages and verification',icon:'👋'},
   economy:{label:'Economy',description:'Virtual currency settings',icon:'💎'},
-  casino:{label:'Virtual arcade',description:'Virtual-game limits and settings',icon:'🎲'},
   leveling:{label:'Leveling',description:'Experience and role rewards',icon:'📈'},
   tickets:{label:'Support',description:'Private tickets and categories',icon:'🎫'},
 };
@@ -29,7 +28,7 @@ export function settingsSnapshot(values:Record<string,unknown>, limit=3500):stri
   return result||'No settings available.';
 }
 const categoryHints:Record<string,string>={
- 'General Support':'Questions or assistance', 'Report a Member':'Report a rule violation', 'Ban Appeal':'Request a review of a ban', 'Staff Application':'Apply to join the staff team', Partnership:'Discuss a partnership', Other:'Any other request'
+ 'General Support':'Questions or assistance', 'Report a Member':'Report a rule violation', 'Ban Appeal':'Request a review of a ban', 'Staff Application':'Apply to join the staff team', 'Report Staff':'Privately report a staff concern', 'Bot Issues':'Report a bot error or feature issue', Partnership:'Discuss a partnership', Other:'Any other request'
 };
 export function categoryHint(label:string):string|undefined {return Object.hasOwn(categoryHints,label)?categoryHints[label]:undefined;}
 export function panelHeading(title:string):string {return '## '+(title.trim().replace(/[\r\n]+/g,' ').slice(0,200)||'UNHEALING');}

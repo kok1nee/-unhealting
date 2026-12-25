@@ -3,7 +3,6 @@ import { parseTicketModal } from '../services/ticket-core.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
-import { handleBlackjackButton } from '../commands/economy.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { musicButton } from '../services/music/player.js';
 import { runSocialSlash, handleSocialButton } from '../services/social.js';
@@ -45,7 +44,7 @@ export async function onInteraction(i: Interaction) {
     } else if (i.isButton()) {
       const [ns, action, ref] = i.customId.split(':');
       if (ns === 'music') await musicButton(i);
-      else if (ns === 'bj') await handleBlackjackButton(i);
+      else if (ns === 'bj') throw new UserError('UNHEALING casino has been retired. Previously started games settle through the existing timeout system.');
       else if (ns === 'dash') await handleDashButton(i);
       else if (ns === 'gw' && action === 'enter' && ref) {
         const r = await gw.enter(ref, i.member);
