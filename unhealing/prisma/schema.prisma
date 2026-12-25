@@ -186,6 +186,8 @@ model Ticket {
   openerId   String
   assigneeId String?
   subject    String    @default("")
+  openReason String?
+  closeReason String?
   status     String    @default("OPEN") // OPEN | CLOSED
   transcript String?
   createdAt  DateTime  @default(now())

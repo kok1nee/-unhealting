@@ -188,17 +188,25 @@ export const ticket: Module = {
       .addRoleOption((o) => o.setName('staff_role').setDescription('Staff role').setRequired(true))
       .addChannelOption((o) => o.setName('category').setDescription('Category for ticket channels').addChannelTypes(ChannelType.GuildCategory))
       .addBooleanOption((o) => o.setName('transcripts').setDescription('Save transcripts on close'))
+      .addChannelOption((o)=>o.setName('transcript_channel').setDescription('Private staff channel for case logs').addChannelTypes(ChannelType.GuildText))
+      .addStringOption(o=>o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy GIF/image URL, or none to reset').setMaxLength(1500))
       .addStringOption((o) => o.setName('title').setDescription('Ticket panel title').setMinLength(1).setMaxLength(200))
       .addStringOption((o) => o.setName('message').setDescription('Ticket panel message').setMinLength(1).setMaxLength(1500))
       .addStringOption((o) => o.setName('choices').setDescription('Comma-separated ticket categories (1–10), or default').setMinLength(1).setMaxLength(1000)))
-    .addSubcommand((c) => c.setName('history').setDescription('Recent tickets').addUserOption((o) => o.setName('user').setDescription('Filter by opener'))),
+    .addSubcommand((c) => c.setName('history').setDescription('Recent tickets').addUserOption((o) => o.setName('user').setDescription('Filter by opener')))
+    .addSubcommand(c=>c.setName('design').setDescription('Customize ticket panel GIF and text without changing staff settings')
+      .addStringOption(o=>o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy GIF/image URL, or none to reset').setMaxLength(1500))
+      .addStringOption(o=>o.setName('title').setDescription('Panel title').setMinLength(1).setMaxLength(200))
+      .addStringOption(o=>o.setName('message').setDescription('Panel message').setMinLength(1).setMaxLength(1500)))
+    .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket reasons and transcript').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)))
+    .addSubcommand((c)=>c.setName('close').setDescription('Close this ticket with a required reason').addStringOption(o=>o.setName('reason').setDescription('Reason visible to the opener').setRequired(true).setMinLength(5).setMaxLength(1000))),
   handlers: {
     async panel(i) {
       requirePerm(i, P.ManageGuild);
       const s = (await getSettings(i.guildId)).tickets;
       if (!s.staffRoleId || s.staffRoleId === i.guildId || !i.guild.roles.cache.has(s.staffRoleId)) throw new UserError('Set a valid ticket staff role using /unhealing ticket setup first.');
       const channel=i.channel as GuildTextBasedChannel;
-      await channel.send(publicPanel('support',s.panelTitle,s.panelMessage,cm.ticketPanelRow(s.choices),!!i.guild.members.me&&!!channel.permissionsFor(i.guild.members.me)?.has(P.AttachFiles)));
+      await channel.send(publicPanel('support',s.panelTitle,s.panelMessage,cm.ticketPanelRow(s.choices),!!i.guild.members.me&&!!channel.permissionsFor(i.guild.members.me)?.has(P.AttachFiles),s.mediaUrl));
       await i.reply({ embeds: [embed('Tickets', 'Panel posted.')], flags: ephemeral });
     },
     async setup(i) {
@@ -210,13 +218,42 @@ export const ticket: Module = {
       const choices = raw === null ? undefined : parseTicketChoices(raw);
       if (raw !== null && !choices) throw new UserError('Enter 1–10 unique comma-separated categories (up to 80 characters each), or default.');
       if ((title !== null && !title.trim()) || (message !== null && !message.trim())) throw new UserError('Title and message cannot be blank.');
-      await updateSection(i.guildId, 'tickets', { staffRoleId: role.id, ...(cat ? { categoryId: cat.id } : {}), ...(tr !== null ? { transcripts: tr } : {}), ...(title !== null ? { panelTitle: title.trim() } : {}), ...(message !== null ? { panelMessage: message.trim() } : {}), ...(choices ? { choices } : {}) });
+      const media=i.options.getString('media_url');
+      let mediaUrl:string|null|undefined;
+      if(media!==null){try{mediaUrl=parseWelcomeMedia(media);}catch(e){throw new UserError((e as Error).message);}}
+      const transcriptChannel=i.options.getChannel('transcript_channel');
+      if(transcriptChannel && !cm.privateTranscriptChannel(i.guild,transcriptChannel.id,role.id))throw new UserError('Transcript channel must be hidden from @everyone and accessible to ticket staff and the bot (View, Send, Embed Links, Attach Files).');
+      await updateSection(i.guildId, 'tickets', { ...(mediaUrl!==undefined?{mediaUrl}:{}),...(transcriptChannel?{transcriptChannelId:transcriptChannel.id}:{}),staffRoleId: role.id, ...(cat ? { categoryId: cat.id } : {}), ...(tr !== null ? { transcripts: tr } : {}), ...(title !== null ? { panelTitle: title.trim() } : {}), ...(message !== null ? { panelMessage: message.trim() } : {}), ...(choices ? { choices } : {}) });
       await i.reply({ embeds: [embed('Tickets', 'Configuration saved. Repost the panel with /unhealing ticket panel.')], flags: ephemeral, allowedMentions: { parse: [] } });
+    },
+    async design(i) {
+      requirePerm(i,P.ManageGuild);
+      const patch:Record<string,unknown>={};
+      const media=i.options.getString('media_url'), title=i.options.getString('title'), message=i.options.getString('message');
+      if(media!==null){try{patch.mediaUrl=parseWelcomeMedia(media);}catch(e){throw new UserError((e as Error).message);}}
+      if(title!==null){if(!title.trim())throw new UserError('Title cannot be blank.');patch.panelTitle=title.trim();}
+      if(message!==null){if(!message.trim())throw new UserError('Message cannot be blank.');patch.panelMessage=message.trim();}
+      if(!Object.keys(patch).length)throw new UserError('Choose a GIF URL, title or message to update.');
+      await updateSection(i.guildId,'tickets',patch);
+      await i.reply({embeds:[embed('Ticket design saved','Run /unhealing ticket panel to post the new design. New tickets use the updated banner.')],flags:ephemeral});
+    },
+    async inspect(i) {
+      if (!(await cm.isTicketStaff(i.member))) throw new UserError('Staff only.');
+      const t=await cm.ticketRecord(i.guildId,i.options.getInteger('number',true));
+      if(!t)throw new UserError('Ticket not found.');
+      await i.reply({embeds:[cm.ticketStatusEmbed(t)],...(t.transcript?{files:[{attachment:Buffer.from(t.transcript),name:`ticket-${t.number}.txt`}]}:{}),flags:ephemeral,allowedMentions:{parse:[]}});
+    },
+    async close(i) {
+      if(i.channel?.type!==ChannelType.GuildText)throw new UserError('Use this command inside your ticket.');
+      const reason=i.options.getString('reason',true);
+      await i.deferReply({flags:ephemeral});
+      const t=await cm.closeTicket(i.channel,i.member,reason);
+      await i.editReply({content:`Ticket #${t.number} closed. The channel will be removed shortly.`});
     },
     async history(i) {
       if (!(await cm.isTicketStaff(i.member))) throw new UserError('Staff only.');
       const rows = await cm.ticketHistory(i.guildId, i.options.getUser('user')?.id);
-      await i.reply({ embeds: [embed('Tickets', rows.length ? rows.map((t) => `#${t.number} · <@${t.openerId}> · ${t.status}${t.assigneeId ? ` · <@${t.assigneeId}>` : ''}`).join('\n') : 'None.')], flags: ephemeral, allowedMentions: { parse: [] } });
+      await i.reply({ embeds: [embed('Tickets', rows.length ? rows.map((t) => `#${t.number} · <@${t.openerId}> · ${t.status}${t.assigneeId ? ` · <@${t.assigneeId}>` : ''}${t.closeReason?' · reason saved':''}`).join('\n') : 'None.')], flags: ephemeral, allowedMentions: { parse: [] } });
     },
   },
 };

@@ -82,6 +82,8 @@ export const levelingSchema = z.object({
 export const ticketsSchema = z.object({
   categoryId: id,
   staffRoleId: id,
+  transcriptChannelId: id,
+  mediaUrl: z.string().max(1500).refine(isWelcomeMedia,'Use a direct HTTPS media URL from Discord attachments, Tenor media or Giphy media.').nullable().default(null),
   transcripts: z.boolean().default(true),
   maxOpenPerUser: n(1, 1, 10),
   panelTitle: z.string().trim().min(1).max(200).default(DEFAULT_TICKET_TITLE),

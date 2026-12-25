@@ -1,4 +1,5 @@
-import { MessageFlags, type Interaction } from 'discord.js';
+import { ChannelType, MessageFlags, type Interaction } from 'discord.js';
+import { parseTicketModal } from '../services/ticket-core.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
@@ -52,24 +53,43 @@ export async function onInteraction(i: Interaction) {
       } else if (ns === 'verify') { await cm.verify(i.member); await i.reply({ content: 'You are verified.', flags: MessageFlags.Ephemeral }); }
       else if (ns === 'tk') {
         if (action === 'open') {
+          if (!(await claimEvent(`ix:${i.id}`))) return;
+          const category = await cm.ticketCategory(i.member);
+          await i.showModal(cm.ticketOpenModal(category));
+        } else if (action === 'claim' || action === 'release') {
+          if (!(await claimEvent(`ix:${i.id}`))) return;
           await i.deferReply({ flags: MessageFlags.Ephemeral });
-          const { channel } = await cm.openTicket(i.member, '');
-          await i.editReply({ content: `Your ticket: ${channel}` });
-        } else if (action === 'claim') {
-          await cm.claimTicket(i.channelId, i.member);
-          await i.reply({ embeds: [embed('Ticket claimed', `${i.member} will assist you.`)] });
+          const ticket = action === 'claim' ? await cm.claimTicket(i.channelId, i.member) : await cm.releaseTicket(i.channelId, i.member);
+          if (i.message.author.id === i.client.user.id) await i.message.edit({embeds:[cm.ticketStatusEmbed(ticket,i.message.embeds[0]?.image?.url)],components:[cm.ticketControlRow(!!ticket.assigneeId,ticket.status==='CLOSED')],allowedMentions:{parse:[]}}).catch(()=>undefined);
+          await i.editReply({content:action==='claim'?'Case assigned to you.':'Case returned to the support queue.'});
+          if(i.channel?.type===ChannelType.GuildText)await i.channel.send({content:action==='claim'?`Staff member ${i.member} claimed this case.`:`Staff member ${i.member} released this case.`,allowedMentions:{parse:[]}}).catch(()=>undefined);
         } else if (action === 'close') {
-          await i.reply({ embeds: [embed('Closing ticket', 'This channel will be deleted in 5 seconds.')] });
-          await cm.closeTicket(i.channel as never, i.member);
+          if (!(await claimEvent(`ix:${i.id}`))) return;
+          await cm.checkTicketClose(i.channelId, i.member);
+          await i.showModal(cm.ticketCloseModal(i.channelId));
         }
       }
     } else if (i.isStringSelectMenu() && i.customId.startsWith('help:select:')) {
       await helpSelect(i);
     } else if (i.isStringSelectMenu() && i.customId === 'tk:select') {
       if (!(await claimEvent(`ix:${i.id}`))) return;
-      await i.deferReply({ flags: MessageFlags.Ephemeral });
-      const { channel } = await cm.openTicket(i.member, i.values[0] ?? '', true);
-      await i.editReply({ content: `Your ticket: ${channel}` });
+      const category = await cm.ticketCategory(i.member, i.values[0] ?? '');
+      await i.showModal(cm.ticketOpenModal(category));
+    } else if (i.isModalSubmit() && (i.customId.startsWith('tk:openreason:') || i.customId.startsWith('tk:closereason:'))) {
+      if (!(await claimEvent(`ix:${i.id}`))) return;
+      const modal = parseTicketModal(i.customId);
+      if (!modal) throw new UserError('This ticket form is invalid. Open it again.');
+      const reason = i.fields.getTextInputValue('reason');
+      if (modal.kind === 'open') {
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        const { channel } = await cm.openTicket(i.member,modal.category,reason);
+        await i.editReply({ content: `Your private ticket is ready: ${channel}`,allowedMentions:{parse:[]} });
+      } else {
+        if (i.channelId!==modal.channelId || i.channel?.type!==ChannelType.GuildText) throw new UserError('Open the close form inside the correct ticket channel.');
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        const ticket=await cm.closeTicket(i.channel,i.member,reason);
+        await i.editReply({content:`Ticket #${ticket.number} closed. The channel will be removed shortly.`});
+      }
     } else if (i.isStringSelectMenu() && i.customId === 'dash:section') {
       await handleDashSelect(i);
     }
