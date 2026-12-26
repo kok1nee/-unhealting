@@ -114,7 +114,7 @@ export async function closeTicket(channel:TextChannel,closer:GuildMember,rawReas
  await channel.permissionOverwrites.edit(saved.openerId,{SendMessages:false}).catch(()=>undefined);
  await channel.send({embeds:[ticketStatusEmbed(saved)],components:[ticketControlRow(!!saved.assigneeId,true)],allowedMentions:{parse:[]}}).catch(()=>undefined);
  const logCh=privateTranscriptChannel(channel.guild,s.transcriptChannelId,s.staffRoleId);
- if(logCh&&logCh.id!==channel.id){await logCh.send(ticketArchivePayload(saved,channel.guild.name)).catch(()=>log.warn('private ticket transcript delivery failed',{ticket:saved.id}));}
+ if(logCh&&logCh.id!==channel.id){await ticketArchivePayload(saved,channel.guild).then(payload=>logCh.send(payload)).catch(()=>log.warn('private ticket transcript delivery failed',{ticket:saved.id}));}
  const opener=await channel.client.users.fetch(saved.openerId).catch(()=>null);
  if(opener)await opener.send({embeds:[sectionEmbed('Support / Case closed',`Ticket #${saved.number} closed in ${channel.guild.name}`,'Your ticket has been closed.','ok').addFields({name:'Category',value:saved.subject||'General support'},{name:'Closing reason',value:reasonOrLegacy(saved.closeReason)})],allowedMentions:{parse:[]}}).catch(()=>undefined);
  setTimeout(()=>void channel.delete(`Ticket #${saved.number} closed by ${closer.user.tag}`).catch(()=>log.warn('closed ticket channel cleanup failed',{ticket:saved.id})),8000).unref();

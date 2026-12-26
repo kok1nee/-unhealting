@@ -11,7 +11,7 @@ type Input=Ctx|StaffInteraction;
 const pages:Record<StaffPage,{title:string;desc:string;icon:string}>={
  home:{title:'Staff terminal',desc:'Choose a module below. Actions use your existing server permissions.',icon:'🏠'},
  moderation:{title:'Moderation',desc:'Choose an action, select a member and enter a reason. You can also use /warn, /timeout, /kick and /ban directly.',icon:'⚖️'},
- tickets:{title:'Support cases',desc:'Claim, release or close the current ticket. Browse private history and HTML archives.',icon:'🎫'},
+ tickets:{title:'Support cases',desc:'Claim, release or close the current ticket. Browse private history and readable transcripts.',icon:'🎫'},
  security:{title:'Guardian',desc:'Inspect the protection snapshot and recent incidents. Emergency actions remain /lockdown and /unlock.',icon:'🛡️'},
  cases:{title:'Case history',desc:'Choose a member to review their moderation cases or warning history.',icon:'📋'},
  giveaways:{title:'Giveaways',desc:'Create or list giveaways here. Use /giveaway end, reroll or cancel for existing giveaways.',icon:'🎁'},
@@ -102,7 +102,7 @@ export async function handleStaff(i:StaffInteraction){
     if(key==='transcript'){
       const raw=i.fields.getTextInputValue('number').trim(),number=Number(raw);
       if(!/^\d{1,10}$/.test(raw)||number<1||number>2147483647)throw new UserError('Enter a valid ticket number.');
-      await execute(i,'ticket','inspect',{number,format:'html'});return;
+      await execute(i,'ticket','inspect',{number,format:'text'});return;
     }
     if(key==='create'){
       const prize=i.fields.getTextInputValue('prize').trim(),duration=i.fields.getTextInputValue('duration').trim(),raw=i.fields.getTextInputValue('winners').trim(),winners=raw?Number(raw):1;
