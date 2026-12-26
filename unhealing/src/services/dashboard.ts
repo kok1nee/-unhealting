@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { DashboardBrand, consoleAsset } from './dashboard-console.js';
+import { verifiedScreen } from './dashboard-eye.js';
 import type { Client, Guild } from 'discord.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 import { prisma } from '../db.js';
@@ -11,6 +12,8 @@ import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
 import { CSS, renderLogin, renderPanel, readView, viewUrl, liveView, parseFieldValue, type DashboardModel, type View } from './dashboard-ui.js';
 const auth = new DashboardAuth();
+// A one-time transition bound to a real server-side session, not a query parameter.
+const verifiedTransitions = new WeakSet<object>();
 const brand = new DashboardBrand();
 const COOKIE='__Host-unhealing';
 const sections:SectionName[]=(Object.keys(schemas) as SectionName[]).filter(s=>s!=='casino');
@@ -20,8 +23,8 @@ export function issueDashboardCode(guild:Guild, userId:string){
   const origin=dashboardOrigin(process.env);if(!origin)throw new UserError('Web dashboard is disabled. Generate an HTTPS Railway domain and set DASHBOARD_URL to its origin.');
   return {url:`${origin}/dashboard?brand=${encodeURIComponent(brand.issue(guild.id))}`,code:auth.issue({guildId:guild.id,ownerId:userId})};
 }
-function headers(res:ServerResponse){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Strict-Transport-Security','max-age=31536000');}
-function html(res:ServerResponse,status:number,title:string,content:string,refresh=false){headers(res);res.writeHead(status,{'Content-Type':'text/html; charset=utf-8'});res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh?'<meta http-equiv="refresh" content="30">':''}<title>${h(title)} · UNHEALING</title><style>${CSS}</style></head><body>${content}</body></html>`);}
+function headers(res:ServerResponse){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Strict-Transport-Security','max-age=31536000');}
+function html(res:ServerResponse,status:number,title:string,content:string,refresh=false,verified=false){headers(res);res.writeHead(status,{'Content-Type':'text/html; charset=utf-8'});res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${verified?'<meta http-equiv="refresh" content="4;url=/dashboard">':refresh?'<meta http-equiv="refresh" content="30">':''}<script src="/dashboard/media/eye-motion.js" defer></script><title>${h(title)} · UNHEALING</title><style>${CSS}</style></head><body>${content}</body></html>`);}
 function redirect(res:ServerResponse,location='/dashboard'){headers(res);res.writeHead(303,{Location:location});res.end();}
 function cookie(res:ServerResponse,value:string,age:number){res.setHeader('Set-Cookie',`${COOKIE}=${value}; Max-Age=${age}; Path=/; HttpOnly; Secure; SameSite=Strict`);}
 function readCookie(req:IncomingMessage){return (req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith(`${COOKIE}=`))?.slice(COOKIE.length+1)??'';}
@@ -53,7 +56,7 @@ export async function serveDashboard(client:Client,req:IncomingMessage,res:Serve
     headers(res);
     if(!bytes){res.writeHead(404).end();return;}
     res.setHeader('Cache-Control','public, max-age=3600');
-    res.writeHead(200,{'Content-Type':asset.endsWith('.gif')?'image/gif':'image/png','Content-Length':bytes.length});
+    res.writeHead(200,{'Content-Type':asset.endsWith('.gif')?'image/gif':asset.endsWith('.js')?'text/javascript; charset=utf-8':asset.endsWith('.jpg')?'image/jpeg':'image/png','Content-Length':bytes.length});
     res.end(req.method==='HEAD'?undefined:bytes);return;
   }
   if(req.method==='GET'&&path==='/dashboard/'){redirect(res);return;}
@@ -63,7 +66,13 @@ export async function serveDashboard(client:Client,req:IncomingMessage,res:Serve
   if(req.method==='POST'&&path==='/dashboard/login'){
     const f=await form(req), result=auth.redeem((f.get('code')??'').trim());
     if(!result||!ownerGuild(client,result.session)){if(result)auth.revoke(result.token);login(res,'Invalid or expired code. Run the Discord command again.',client,f.get('brand'));return;}
-    if(session)auth.revoke(secret);cookie(res,result.token,3600);redirect(res);return;
+    if(session)auth.revoke(secret);verifiedTransitions.add(result.session);cookie(res,result.token,3600);redirect(res,'/dashboard/verified');return;
+  }
+  if(req.method==='GET'&&path==='/dashboard/verified'){
+    const guild=session?ownerGuild(client,session):null;
+    if(!session||!guild||!verifiedTransitions.has(session)){redirect(res);return;}
+    verifiedTransitions.delete(session);
+    html(res,200,'Verification successful',verifiedScreen(guild.name),false,true);return;
   }
   if(req.method==='GET'&&path==='/dashboard'){if(!session){login(res,'',client,url.searchParams.get('brand'));return;}await panel(client,ownerGuild(client,session)!,session.csrf,res,readView(url.searchParams.get('view')),'',false,url.searchParams.get('live')==='1');return;}
   if(!session){html(res,401,'Sign in','<p>Sign in at <a href="/dashboard">the dashboard</a>.</p>');return;}
