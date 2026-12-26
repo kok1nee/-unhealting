@@ -3,6 +3,7 @@ import { embed } from '../theme.js';
 import { prisma } from '../db.js';
 import * as m from '../services/moderation.js';
 import { UserError } from '../utils/errors.js';
+import { timeoutMinutes } from './shortcut-core.js';
 import { type Module, type Ctx, requirePerm, requireBotPerm, P, ephemeral } from './util.js';
 
 const reasonOpt = (o: any) => o.setName('reason').setDescription('Reason').setMaxLength(400);
@@ -45,7 +46,7 @@ export const mod: Module = {
       await done(i, await m.unban(i.guild, i.member, id, i.options.getString('reason')), `<@${id}> unbanned.`);
     },
     async kick(i) { requirePerm(i, P.KickMembers); requireBotPerm(i, P.KickMembers, 'kick members'); await done(i, await m.kick(i.guild, i.member, await target(i), i.options.getString('reason')), 'Member kicked.'); },
-    async timeout(i) { requirePerm(i, P.ModerateMembers); requireBotPerm(i, P.ModerateMembers, 'timeout members'); await done(i, await m.timeout(i.guild, i.member, await target(i), i.options.getInteger('minutes', true), i.options.getString('reason')), 'Member timed out.'); },
+    async timeout(i) { requirePerm(i, P.ModerateMembers); requireBotPerm(i, P.ModerateMembers, 'timeout members'); const minutes=i.commandName==='timeout'?timeoutMinutes(i.options.getString('duration',true)):i.options.getInteger('minutes',true); if(minutes===null)throw new UserError('Use a duration between 1m and 28d, e.g. 10m, 2h, 7d.'); await done(i, await m.timeout(i.guild, i.member, await target(i), minutes, i.options.getString('reason')), 'Member timed out.'); },
     async untimeout(i) { requirePerm(i, P.ModerateMembers); requireBotPerm(i, P.ModerateMembers, 'timeout members'); await done(i, await m.untimeout(i.guild, i.member, await target(i), i.options.getString('reason')), 'Timeout removed.'); },
     async warn(i) {
       requirePerm(i, P.ModerateMembers);

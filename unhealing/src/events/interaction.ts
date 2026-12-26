@@ -1,6 +1,8 @@
 import { ChannelType, MessageFlags, type Interaction } from 'discord.js';
 import { parseTicketModal } from '../services/ticket-core.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
+import { shortRoute } from '../commands/shortcut-core.js';
+import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
@@ -38,9 +40,16 @@ export async function onInteraction(i: Interaction) {
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
 
     if (i.isChatInputCommand()) {
-      if (i.commandName !== 'unhealing' && i.commandName !== 'lowkey') return;
+      const legacy=i.commandName==='unhealing'||i.commandName==='lowkey';
+      const route=shortRoute(i.commandName,i.options.getSubcommand(false));
+      if(!legacy&&!route&&i.commandName!=='staff')return;
       if (!(await claimEvent(`ix:${i.id}`))) return; // another instance already handles this interaction
+      if(i.commandName==='staff') {if(!allow(i.user.id))throw new UserError('You are sending commands too quickly. Slow down.');await openStaff(i);return;}
+      if(route){await runCommand(i,route.group,route.sub);return;}
       await runCommand(i, i.commandName === 'lowkey' ? 'music' : i.options.getSubcommandGroup(false), i.options.getSubcommand());
+    } else if ((i.isButton()||i.isStringSelectMenu()||i.isUserSelectMenu()||i.isModalSubmit())&&i.customId.startsWith('staff:')) {
+      if (!(await claimEvent(`ix:${i.id}`))) return;
+      await handleStaff(i);
     } else if (i.isButton()) {
       const [ns, action, ref] = i.customId.split(':');
       if (ns === 'music') await musicButton(i);
