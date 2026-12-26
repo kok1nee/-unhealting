@@ -7,6 +7,7 @@ import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
 import * as cm from '../services/community.js';
 import { ticketArchivePayload } from '../services/ticket-archive.js';
+import { ticketAssignment } from './ticket-assignment.js';
 import { parseTicketChoices } from '../services/ticket-options.js';
 import { parseWelcomeMedia } from '../services/welcome-core.js';
 import { welcomePayload } from '../services/welcome-card.js';
@@ -203,6 +204,8 @@ export const ticket: Module = {
       .addStringOption(o=>o.setName('title').setDescription('Panel title').setMinLength(1).setMaxLength(200))
       .addStringOption(o=>o.setName('message').setDescription('Panel message').setMinLength(1).setMaxLength(1500)))
     .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket archive and reasons').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)).addStringOption(o=>o.setName('format').setDescription('Browser archive or original plain text').addChoices({name:'HTML archive',value:'html'},{name:'Plain text',value:'text'})))
+    .addSubcommand(c=>c.setName('claim').setDescription('Claim the current ticket'))
+    .addSubcommand(c=>c.setName('release').setDescription('Release the current ticket'))
     .addSubcommand((c)=>c.setName('close').setDescription('Close this ticket with a required reason').addStringOption(o=>o.setName('reason').setDescription('Reason visible to the opener').setRequired(true).setMinLength(5).setMaxLength(1000))),
   handlers: {
     async panel(i) {
@@ -241,6 +244,8 @@ export const ticket: Module = {
       await updateSection(i.guildId,'tickets',patch);
       await i.reply({embeds:[embed('Ticket design saved','Run /unhealing ticket panel to post the new design. New tickets use the updated banner.')],flags:ephemeral});
     },
+    async claim(i) { await ticketAssignment(i,'claim'); },
+    async release(i) { await ticketAssignment(i,'release'); },
     async inspect(i) {
       if (!(await cm.isTicketStaff(i.member))) throw new UserError('Staff only.');
       const t=await cm.ticketRecord(i.guildId,i.options.getInteger('number',true));
