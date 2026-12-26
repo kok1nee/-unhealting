@@ -10,6 +10,7 @@ COPY src ./src
 COPY assets/social ./assets/social
 COPY assets/panels ./assets/panels
 COPY assets/welcome ./assets/welcome
+COPY assets/dashboard ./assets/dashboard
 RUN printf %s '{"displayName":"Build check","username":"test","server":"UNHEALING","count":1}' | python3 -I assets/welcome/render.py > /tmp/welcome-check.gif && test -s /tmp/welcome-check.gif && rm /tmp/welcome-check.gif
 COPY lavalink/nodes.json ./lavalink/nodes.json
 RUN npm run build && npm prune --omit=dev
