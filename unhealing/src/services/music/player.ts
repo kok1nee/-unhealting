@@ -21,6 +21,15 @@ interface Engine { players: Map<string,Player>; nodeMap: Map<string,{connected:b
 interface Session extends RoomIdentity { id:string; player:Player; worker:Client; guild:Guild; textId:string; volume:number; loop:Loop; stay:boolean; autoplay:boolean; autoPaused:boolean; idle?:ReturnType<typeof setTimeout>; emptyIdle?:ReturnType<typeof setTimeout>; panel?:Message; update?:ReturnType<typeof setInterval>; closing:boolean }
 const engines = new WeakMap<Client,Engine>();
 export function musicStatus(client:Client){const e=engines.get(client);return {total:e?.nodeMap.size??0,connected:e?[...e.nodeMap.values()].filter(n=>n.connected).length:0};}
+/** Owner web view: strictly scoped to the authenticated guild; no playback mutations. */
+export function dashboardMusicRooms(guildId:string){
+ const activeRooms=rooms.guild(guildId).filter(s=>!s.closing);
+ return {roomCount:activeRooms.length,rooms:activeRooms.slice(0,20).map(s=>({
+  channel:s.guild.channels.cache.get(s.voiceId)?.name??'Voice channel',worker:s.worker.user?.username??'Audio worker',
+  track:String(s.player.current?.info.title??'Nothing playing').slice(0,180),
+  status:s.player.paused?'Paused':s.player.playing?'Playing':'Idle',queued:s.player.queue.length
+ }))};
+}
 async function probeNode(n:MusicNode){
   try {
     const response=await fetch((n.secure?'https://':'http://')+n.host+':'+n.port+'/v4/info',{headers:{Authorization:n.password},redirect:'error',signal:AbortSignal.timeout(8000)});
