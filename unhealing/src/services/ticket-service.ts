@@ -4,7 +4,9 @@ import { getSettings } from '../config/settings.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
 import { sectionEmbed } from '../theme.js';
-import { normalizeReason, canCloseTicket, transcriptHeader, reasonOrLegacy } from './ticket-core.js';
+import { normalizeReason, canCloseTicket, reasonOrLegacy } from './ticket-core.js';
+import { encodeArchive } from './transcript.js';
+import { captureMessage, ticketArchivePayload } from './ticket-archive.js';
 import { ticketStatusEmbed, ticketControlRow } from './ticket-ui.js';
 export { ticketPanelRow, ticketControlRow, ticketOpenModal, ticketCloseModal, ticketStatusEmbed } from './ticket-ui.js';
 
@@ -91,7 +93,7 @@ async function conversation(channel:TextChannel){
   const items=[...batch.values()].sort((a,b)=>b.createdTimestamp-a.createdTimestamp||(BigInt(a.id)>BigInt(b.id)?-1:1));
   messages.push(...items);if(items.length<100)break;before=items[items.length-1].id;
  }
- return messages.reverse().map(m=>`[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content}${m.attachments.size?' [attachments: '+[...m.attachments.values()].map(a=>a.url).join(', ')+']':''}`).join('\n').slice(0,900_000);
+ return encodeArchive({version:2,capturedAt:new Date().toISOString(),guildName:channel.guild.name,channelName:channel.name,limited:messages.length>=300,messages:messages.reverse().map(captureMessage)});
 }
 export async function closeTicket(channel:TextChannel,closer:GuildMember,rawReason:string){
  const closing=reason(rawReason),t=await checkTicketClose(channel.id,closer);
@@ -105,14 +107,14 @@ export async function closeTicket(channel:TextChannel,closer:GuildMember,rawReas
   const r=await tx.ticket.updateMany({where:{id:t.id,status:'OPEN'},data:{status:'CLOSED',closedAt,closedBy:closer.id,closeReason:closing}});
   if(r.count!==1)throw new UserError('This ticket is already closed.');
   const current=await tx.ticket.findUniqueOrThrow({where:{id:t.id}});
-  if(chat!==null)return tx.ticket.update({where:{id:t.id},data:{transcript:transcriptHeader(current)+chat}});
+  if(chat!==null)return tx.ticket.update({where:{id:t.id},data:{transcript:chat}});
   return current;
  });
  // Persist first, then deliver best-effort notifications. No reason or transcript goes into a public log.
  await channel.permissionOverwrites.edit(saved.openerId,{SendMessages:false}).catch(()=>undefined);
  await channel.send({embeds:[ticketStatusEmbed(saved)],components:[ticketControlRow(!!saved.assigneeId,true)],allowedMentions:{parse:[]}}).catch(()=>undefined);
  const logCh=privateTranscriptChannel(channel.guild,s.transcriptChannelId,s.staffRoleId);
- if(logCh&&logCh.id!==channel.id){await logCh.send({embeds:[ticketStatusEmbed(saved)],...(saved.transcript?{files:[{attachment:Buffer.from(saved.transcript),name:`ticket-${saved.number}.txt`}]}:{}),allowedMentions:{parse:[]}}).catch(()=>log.warn('private ticket transcript delivery failed',{ticket:saved.id}));}
+ if(logCh&&logCh.id!==channel.id){await logCh.send(ticketArchivePayload(saved,channel.guild.name)).catch(()=>log.warn('private ticket transcript delivery failed',{ticket:saved.id}));}
  const opener=await channel.client.users.fetch(saved.openerId).catch(()=>null);
  if(opener)await opener.send({embeds:[sectionEmbed('Support / Case closed',`Ticket #${saved.number} closed in ${channel.guild.name}`,'Your ticket has been closed.','ok').addFields({name:'Category',value:saved.subject||'General support'},{name:'Closing reason',value:reasonOrLegacy(saved.closeReason)})],allowedMentions:{parse:[]}}).catch(()=>undefined);
  setTimeout(()=>void channel.delete(`Ticket #${saved.number} closed by ${closer.user.tag}`).catch(()=>log.warn('closed ticket channel cleanup failed',{ticket:saved.id})),8000).unref();
