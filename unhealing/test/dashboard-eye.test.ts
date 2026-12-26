@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import { eyeGate, eyeHub, verifiedScreen } from '../src/services/dashboard-eye.js';
+import { consoleAsset } from '../src/services/dashboard-console.js';
+import { CSS } from '../src/services/dashboard-ui.js';
+test('eye gate preserves access form and hides protected navigation',()=>{const p=eyeGate('', '<img src=x>', 'a"b');assert.match(p,/action="\/dashboard\/login"/);assert.match(p,/maxlength="32"/);assert.match(p,/&lt;img src=x&gt;/);assert.match(p,/a&quot;b/);assert.match(p,/eye-original.png/);assert.match(p,/access.gif/);assert.ok(!p.includes('href="/dashboard?view='));assert.ok(!p.includes('VERIFICATION SUCCESSFUL'));assert.ok(!eyeGate('Invalid').includes('gate-intro'));});
+test('authenticated eye hub links to eight existing modules and escapes guild name',()=>{const p=eyeHub('<bad>');assert.match(p,/&lt;bad&gt;/);for(const v of ['security','incidents','music','tickets','welcome','moderation','economy','leveling'])assert.ok(p.includes('/dashboard?view='+v));assert.ok(!p.includes('view=casino'));});
+test('verification animation has real continuation and reduced-motion assets',()=>{const p=verifiedScreen('<server>');assert.match(p,/VERIFICATION SUCCESSFUL/);assert.match(p,/&lt;server&gt;/);assert.match(p,/hand-left.png/);assert.match(p,/runner.gif/);assert.match(p,/runner.png/);assert.match(p,/href="\/dashboard"/);assert.match(CSS,/prefers-reduced-motion:reduce/);});
+test('only local fixed decorative assets and script are allowed',()=>{for(const f of ['eye-original.png','eye-iris.png','hand-left.png','runner.gif','eye-motion.js'])assert.equal(consoleAsset('/dashboard/media/'+f),f);for(const f of ['.env','../dashboard-auth.ts','constructor','unknown.js'])assert.equal(consoleAsset('/dashboard/media/'+f),undefined);});
