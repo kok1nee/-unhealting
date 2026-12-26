@@ -21,7 +21,7 @@ export const helpPages = {
     ['/interaction hug / kiss / cuddle', 'Social GIF reactions.'], ['/interaction pat / poke / slap', 'More reactions.'],
     ['/interaction bite / handhold', 'More choices.'], ['lowkey!hug @member', 'Use a quick text command.'] ] },
   staff: { label: 'Staff & security', icon: '🛡️', description: 'These commands require the appropriate server permissions. Owner-only controls remain owner-only.', items: [
-    ['/staff','Private module menu with member selectors and action forms.'], ['/claim /release /close','Work on the current support case.'], ['/tickets /transcript','Private ticket history and readable transcripts. HTML is optional.'],
+    ['/staff','Private module menu with member selectors and action forms.'], ['/claim /release /close','Work on the current support case.'], ['/tickets /transcript','Private ticket history and chat-style transcripts. Plain text is optional.'],
     ['/warn /timeout', 'Moderate a member.'], ['/cases', 'Review moderation history.'],
     ['/security /incidents', 'Inspect the protection system.'], ['/unhealing security trust', 'Owner-only trusted user management.'],
     ['/ticket setup /panel', 'Configure and post a support panel.'], ['/ticket design','Set a custom support GIF, title or message.'], ['/welcome setup /design', 'Configure welcome channel, animated background and text.'],

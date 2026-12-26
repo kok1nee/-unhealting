@@ -203,7 +203,7 @@ export const ticket: Module = {
       .addStringOption(o=>o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy GIF/image URL, or none to reset').setMaxLength(1500))
       .addStringOption(o=>o.setName('title').setDescription('Panel title').setMinLength(1).setMaxLength(200))
       .addStringOption(o=>o.setName('message').setDescription('Panel message').setMinLength(1).setMaxLength(1500)))
-    .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket archive and reasons').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)).addStringOption(o=>o.setName('format').setDescription('Readable conversation (default) or browser archive').addChoices({name:'Readable conversation',value:'text'},{name:'HTML archive',value:'html'})))
+    .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket archive and reasons').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)).addStringOption(o=>o.setName('format').setDescription('Chat view (default) or plain text export').addChoices({name:'Chat view (HTML)',value:'html'},{name:'Plain text',value:'text'})))
     .addSubcommand(c=>c.setName('claim').setDescription('Claim the current ticket'))
     .addSubcommand(c=>c.setName('release').setDescription('Release the current ticket'))
     .addSubcommand((c)=>c.setName('close').setDescription('Close this ticket with a required reason').addStringOption(o=>o.setName('reason').setDescription('Reason visible to the opener').setRequired(true).setMinLength(5).setMaxLength(1000))),
@@ -251,7 +251,7 @@ export const ticket: Module = {
       await i.deferReply({flags:ephemeral});
       const t=await cm.ticketRecord(i.guildId,i.options.getInteger('number',true));
       if(!t)throw new UserError('Ticket not found.');
-      await i.editReply(await ticketArchivePayload(t,i.guild,i.options.getString('format')==='html'?'html':'text'));
+      await i.editReply(await ticketArchivePayload(t,i.guild,i.options.getString('format')==='text'?'text':'html'));
     },
     async close(i) {
       if(i.channel?.type!==ChannelType.GuildText)throw new UserError('Use this command inside your ticket.');
