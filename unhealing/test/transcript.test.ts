@@ -25,3 +25,18 @@ test('bounded archive retains latest complete rows and flags omissions',()=>{
 test('missing and malformed structured records have safe fallbacks',()=>{
  assert.equal(archiveHtml({...sample,transcript:null}),null);assert.equal(archiveText({...sample,transcript:null}),null);assert.equal(decodeArchive('UNHEALING_TRANSCRIPT_V2\n{}'),null);assert.ok(archiveHtml({...sample,transcript:'UNHEALING_TRANSCRIPT_V2\n{}'})?.includes('Legacy'));
 });
+
+
+test('chat-first view keeps case metadata and bot logs collapsible',()=>{
+ const bot={...first,id:'123456789012345682',bot:true,name:'Bot',content:'System log',avatarUrl:'https://cdn.discordapp.com/avatars/123456789012345678/abc.png?size=128'};
+ const html=archiveHtml({...sample,transcript:encodeArchive({...cap,messages:[first,second,bot]})})!;
+ assert.match(html,/<details class="case-details"><summary>/);
+ assert.match(html,/<article class="message member"/);
+ assert.match(html,/<article class="message staff"/);
+ assert.match(html,/<details class="bot-record"><summary>Show bot message/);
+ assert.match(html,/class="avatar-image" src="https:\/\/cdn\.discordapp\.com\/avatars\/123456789012345678\/abc\.png\?size=64"/);
+ assert.match(html,/<details class="messageid"><summary>Message details/);
+ assert.match(html,/System log/);
+ const unsafe=archiveHtml({...sample,transcript:encodeArchive({...cap,messages:[{...first,avatarUrl:'https://evil.example/avatars/123456789012345678/abc.png'}]})})!;
+ assert.ok(!unsafe.includes('class="avatar-image"'));
+});

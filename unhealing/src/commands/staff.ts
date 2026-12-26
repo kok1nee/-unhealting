@@ -102,7 +102,7 @@ export async function handleStaff(i:StaffInteraction){
     if(key==='transcript'){
       const raw=i.fields.getTextInputValue('number').trim(),number=Number(raw);
       if(!/^\d{1,10}$/.test(raw)||number<1||number>2147483647)throw new UserError('Enter a valid ticket number.');
-      await execute(i,'ticket','inspect',{number,format:'text'});return;
+      await execute(i,'ticket','inspect',{number,format:'html'});return;
     }
     if(key==='create'){
       const prize=i.fields.getTextInputValue('prize').trim(),duration=i.fields.getTextInputValue('duration').trim(),raw=i.fields.getTextInputValue('winners').trim(),winners=raw?Number(raw):1;
