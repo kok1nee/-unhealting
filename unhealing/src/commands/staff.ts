@@ -4,6 +4,7 @@ import { findHandler } from './index.js';
 import { type Ctx, P } from './util.js';
 import { UserError } from '../utils/errors.js';
 import { isTicketStaff, checkTicketClose, ticketCloseModal } from '../services/ticket-service.js';
+import { openTicketOptions } from '../services/ticket-controls.js';
 import { staffPages, staffId, parseStaffId, timeoutMinutes, type StaffPage } from './shortcut-core.js';
 
 type StaffInteraction=ButtonInteraction<'cached'>|StringSelectMenuInteraction<'cached'>|UserSelectMenuInteraction<'cached'>|ModalSubmitInteraction<'cached'>;
@@ -27,6 +28,7 @@ type Access=Awaited<ReturnType<typeof access>>;
 function allowed(a:Access,key:string){
   if(['warn','timeout','untimeout','warnings','cases'].includes(key))return a.mod;
   if(key==='ban')return a.ban;if(key==='kick')return a.kick;
+  if(key==='ticket-options')return a.guild||a.owner;
   if(['claim','release','close','history','transcript'].includes(key))return a.tickets;
   if(['status','incidents','create'].includes(key))return a.guild;
   if(key==='dashboard')return a.admin;if(key==='web')return a.owner;
@@ -44,6 +46,7 @@ function payload(i:Input,a:Access,page:StaffPage='home'){
   if(page==='home')e.addFields({name:'Quick shortcuts',value:'`/warn` · `/timeout` · `/purge`\n`/claim` · `/close` · `/transcript`\n`/security` · `/incidents` · `/help`'});
   if(page==='moderation')components.push(row(btn('warn','Warn','pick',ButtonStyle.Primary),btn('timeout','Timeout','pick'),btn('untimeout','Remove timeout','pick')),row(btn('kick','Kick','pick',ButtonStyle.Danger),btn('ban','Ban','pick',ButtonStyle.Danger)));
   if(page==='tickets')components.push(row(btn('claim','Claim', 'quick',ButtonStyle.Primary),btn('release','Release'),btn('close','Close','quick',ButtonStyle.Danger)),row(btn('history','History'),btn('transcript','Transcript')));
+  if(page==='tickets'&&(a.guild||a.owner))components.push(row(btn('ticket-options','Manage ticket options','quick',ButtonStyle.Primary)));
   if(page==='security')components.push(row(btn('status','Protection status'),btn('incidents','Recent incidents')));
   if(page==='cases')components.push(row(btn('cases','Member cases','pick'),btn('warnings','Warnings','pick')));
   if(page==='giveaways')components.push(row(btn('create','Create','quick',ButtonStyle.Primary),btn('giveaways','Active giveaways')));
@@ -89,6 +92,7 @@ export async function handleStaff(i:StaffInteraction){
   }
   if(i.isButton()&&kind==='quick'){
     demand(a,key);
+    if(key==='ticket-options'){await openTicketOptions(i);return;}
     if(key==='close'){await checkTicketClose(i.channelId,i.member);await i.showModal(ticketCloseModal(i.channelId));return;}
     if(key==='transcript'){await i.showModal(new ModalBuilder().setCustomId(staffId('form','transcript',i.user.id)).setTitle('Retrieve private transcript').addComponents(input('number','Ticket number',10)));return;}
     if(key==='create'){await i.showModal(new ModalBuilder().setCustomId(staffId('form','create',i.user.id)).setTitle('Create giveaway in this channel').addComponents(input('prize','Prize',200),input('duration','Duration (30m, 2h, 1d)',12),input('winners','Number of winners (1–20)',2,false,1,false)));return;}
@@ -102,7 +106,7 @@ export async function handleStaff(i:StaffInteraction){
     if(key==='transcript'){
       const raw=i.fields.getTextInputValue('number').trim(),number=Number(raw);
       if(!/^\d{1,10}$/.test(raw)||number<1||number>2147483647)throw new UserError('Enter a valid ticket number.');
-      await execute(i,'ticket','inspect',{number,format:'html'});return;
+      await execute(i,'ticket','inspect',{number});return;
     }
     if(key==='create'){
       const prize=i.fields.getTextInputValue('prize').trim(),duration=i.fields.getTextInputValue('duration').trim(),raw=i.fields.getTextInputValue('winners').trim(),winners=raw?Number(raw):1;

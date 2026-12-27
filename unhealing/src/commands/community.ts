@@ -2,13 +2,14 @@ import { ChannelType, type GuildTextBasedChannel } from 'discord.js';
 import { embed, sectionEmbed, fmt } from '../theme.js';
 import { progressBar, progressPercent, podium, displayText } from '../services/visual-core.js';
 import { identityCard } from '../services/identity-card.js';
-import { getSettings, updateSection } from '../config/settings.js';
+import { getSettings, getTicketSettings, updateSection } from '../config/settings.js';
+import { openTicketOptions, rememberTicketPanel } from '../services/ticket-controls.js';
 import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
 import * as cm from '../services/community.js';
 import { ticketArchivePayload } from '../services/ticket-archive.js';
 import { ticketAssignment } from './ticket-assignment.js';
-import { parseTicketChoices } from '../services/ticket-options.js';
+import { activeTicketChoices, parseTicketChoices } from '../services/ticket-options.js';
 import { parseWelcomeMedia } from '../services/welcome-core.js';
 import { welcomePayload } from '../services/welcome-card.js';
 import { publicPanel } from '../services/panel-ui.js';
@@ -189,6 +190,7 @@ export const ticket: Module = {
   name: 'ticket',
   build: (g) => g.setName('ticket').setDescription('Support tickets')
     .addSubcommand((c) => c.setName('panel').setDescription('Post a ticket panel here'))
+    .addSubcommand((c) => c.setName('options').setDescription('High staff: open or close individual ticket categories'))
     .addSubcommand((c) => c.setName('setup').setDescription('Configure tickets')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Staff role').setRequired(true))
       .addChannelOption((o) => o.setName('category').setDescription('Category for ticket channels').addChannelTypes(ChannelType.GuildCategory))
@@ -203,18 +205,19 @@ export const ticket: Module = {
       .addStringOption(o=>o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy GIF/image URL, or none to reset').setMaxLength(1500))
       .addStringOption(o=>o.setName('title').setDescription('Panel title').setMinLength(1).setMaxLength(200))
       .addStringOption(o=>o.setName('message').setDescription('Panel message').setMinLength(1).setMaxLength(1500)))
-    .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket archive and reasons').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)).addStringOption(o=>o.setName('format').setDescription('Chat view (default) or plain text export').addChoices({name:'Chat view (HTML)',value:'html'},{name:'Plain text',value:'text'})))
+    .addSubcommand((c)=>c.setName('inspect').setDescription('Staff: private ticket archive and reasons').addIntegerOption(o=>o.setName('number').setDescription('Ticket number').setRequired(true).setMinValue(1)))
     .addSubcommand(c=>c.setName('claim').setDescription('Claim the current ticket'))
     .addSubcommand(c=>c.setName('release').setDescription('Release the current ticket'))
     .addSubcommand((c)=>c.setName('close').setDescription('Close this ticket with a required reason').addStringOption(o=>o.setName('reason').setDescription('Reason visible to the opener').setRequired(true).setMinLength(5).setMaxLength(1000))),
   handlers: {
     async panel(i) {
       requirePerm(i, P.ManageGuild);
-      const s = (await getSettings(i.guildId)).tickets;
+      const s = await getTicketSettings(i.guildId);
       if (!s.staffRoleId || s.staffRoleId === i.guildId || !i.guild.roles.cache.has(s.staffRoleId)) throw new UserError('Set a valid ticket staff role using /unhealing ticket setup first.');
       const channel=i.channel as GuildTextBasedChannel;
-      await channel.send(publicPanel('support',s.panelTitle,s.panelMessage,cm.ticketPanelRow(s.choices),!!i.guild.members.me&&!!channel.permissionsFor(i.guild.members.me)?.has(P.AttachFiles),s.mediaUrl));
-      await i.reply({ embeds: [embed('Tickets', 'Panel posted.')], flags: ephemeral });
+      const posted=await channel.send(publicPanel('support',s.panelTitle,s.panelMessage,cm.ticketPanelRow(activeTicketChoices(s.choices,s.disabledChoices)),!!i.guild.members.me&&!!channel.permissionsFor(i.guild.members.me)?.has(P.AttachFiles),s.mediaUrl));
+      const tracked=await rememberTicketPanel(i.guild,posted).then(()=>true,()=>false);
+      await i.reply({ embeds: [embed('Tickets', tracked?'Panel posted. High staff can manage categories from its Apps menu.':'Panel posted, but tracking failed. Use its Apps menu to register it for automatic refresh.')], flags: ephemeral });
     },
     async setup(i) {
       requirePerm(i, P.ManageGuild);
@@ -244,6 +247,7 @@ export const ticket: Module = {
       await updateSection(i.guildId,'tickets',patch);
       await i.reply({embeds:[embed('Ticket design saved','Run /unhealing ticket panel to post the new design. New tickets use the updated banner.')],flags:ephemeral});
     },
+    async options(i) { await openTicketOptions(i); },
     async claim(i) { await ticketAssignment(i,'claim'); },
     async release(i) { await ticketAssignment(i,'release'); },
     async inspect(i) {
@@ -251,7 +255,7 @@ export const ticket: Module = {
       await i.deferReply({flags:ephemeral});
       const t=await cm.ticketRecord(i.guildId,i.options.getInteger('number',true));
       if(!t)throw new UserError('Ticket not found.');
-      await i.editReply(await ticketArchivePayload(t,i.guild,i.options.getString('format')==='text'?'text':'html'));
+      await i.editReply(await ticketArchivePayload(t,i.guild));
     },
     async close(i) {
       if(i.channel?.type!==ChannelType.GuildText)throw new UserError('Use this command inside your ticket.');

@@ -10,7 +10,7 @@ test('retired casino is absent from registered commands and admin choices',()=>{
  assert.equal(modules.some(m=>m.name==='casino'),false);
  assert.equal(findHandler('casino','blackjack'),undefined);
  assert.equal(findHandler('casino','slots'),undefined);
- assert.ok(findHandler('economy','profile'));
+ assert.equal(findHandler('economy','profile'),undefined);
  assert.ok(findHandler('music','play'));
  assert.ok(findHandler('ticket','design'));
  assert.doesNotMatch(JSON.stringify(json),/"(?:name|value)":"casino"/i);

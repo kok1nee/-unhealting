@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits as P, type GuildMember, type Guild, type TextChannel, type Message } from 'discord.js';
 import { prisma } from '../db.js';
-import { getSettings } from '../config/settings.js';
+import { getSettings, getTicketSettings, ticketsSchema } from '../config/settings.js';
+import { activeTicketChoices } from './ticket-options.js';
 import { UserError } from '../utils/errors.js';
 import { log } from '../utils/logger.js';
 import { sectionEmbed } from '../theme.js';
@@ -14,10 +15,12 @@ function reason(raw:string){const v=normalizeReason(raw);if(!v)throw new UserErr
 export async function isTicketStaff(member:GuildMember){const s=(await getSettings(member.guild.id)).tickets;return member.permissions.has(P.ManageChannels)||!!(s.staffRoleId&&member.roles.cache.has(s.staffRoleId));}
 
 export async function ticketCategory(member:GuildMember,category?:string){
- const guild=member.guild,s=(await getSettings(guild.id)).tickets;
+ const guild=member.guild,s=await getTicketSettings(guild.id);
  if(!s.staffRoleId||s.staffRoleId===guild.id||!guild.roles.cache.has(s.staffRoleId))throw new UserError('Ticket staff role is not configured correctly. Ask an admin to update ticket setup.');
- const selected=category??s.choices[0];
+ const selected=category??activeTicketChoices(s.choices,s.disabledChoices)[0];
+ if(!selected)throw new UserError('All ticket departments are currently closed. Please try again later.');
  if(!s.choices.includes(selected))throw new UserError('This ticket panel is outdated. Use the newest panel.');
+ if(s.disabledChoices.includes(selected))throw new UserError('This ticket department is currently closed. Please choose another option.');
  return selected;
 }
 
@@ -25,14 +28,19 @@ export async function ticketCategory(member:GuildMember,category?:string){
 export async function openTicket(member:GuildMember,subject:string,rawReason:string){
  const opening=reason(rawReason),guild=member.guild;
  await ticketCategory(member,subject);
- const s=(await getSettings(guild.id)).tickets,staffId=s.staffRoleId,bot=guild.members.me;
- if(!bot||!staffId||staffId===guild.id||!guild.roles.cache.has(staffId)||!s.choices.includes(subject))throw new UserError('Ticket configuration changed. Please try again.');
+ const s=await getTicketSettings(guild.id),staffId=s.staffRoleId,bot=guild.members.me;
+ if(!bot||!staffId||staffId===guild.id||!guild.roles.cache.has(staffId)||!activeTicketChoices(s.choices,s.disabledChoices).includes(subject))throw new UserError('Ticket configuration changed. Please try again.');
  for(let attempt=0;attempt<5;attempt++){
   let ticket;
   try{
    ticket=await prisma.$transaction(async tx=>{
+    // A modal opened before a category was disabled cannot create a new ticket afterwards.
+    const config=await tx.guildConfig.findUnique({where:{guildId:guild.id},select:{tickets:true}});
+    const current=ticketsSchema.parse(config?.tickets??{});
+    if(!activeTicketChoices(current.choices,current.disabledChoices).includes(subject))throw new UserError('This ticket department is currently closed or has changed.');
+    if(current.staffRoleId!==staffId||current.categoryId!==s.categoryId)throw new UserError('Ticket configuration changed. Open the panel again.');
     const open=await tx.ticket.count({where:{guildId:guild.id,openerId:member.id,status:'OPEN'}});
-    if(open>=s.maxOpenPerUser)throw new UserError('You already have the maximum number of open tickets.');
+    if(open>=current.maxOpenPerUser)throw new UserError('You already have the maximum number of open tickets.');
     const last=await tx.ticket.aggregate({where:{guildId:guild.id},_max:{number:true}});
     return tx.ticket.create({data:{guildId:guild.id,number:(last._max.number??0)+1,openerId:member.id,subject,openReason:opening}});
    },{isolationLevel:'Serializable'});

@@ -6,7 +6,7 @@ export const direct = {
   dashboard:['admin','dashboard'],web:['admin','web'],lockdown:['security','lockdown'],unlock:['security','unlock'],security:['security','status'],incidents:['security','incidents'],help:['help','menu'],
 } as const;
 export const grouped = {
-  ticket:['panel','setup','design','history','inspect','close','claim','release'],
+  ticket:['panel','setup','design','history','inspect','close','claim','release','options'],
   welcome:['setup','design','preview','goodbye','disable','autorole','verification','announce'],
   giveaway:['create','end','reroll','cancel','list'],
 } as const;
@@ -27,7 +27,7 @@ export const staffPages=['home','moderation','tickets','security','cases','givea
 export type StaffPage=typeof staffPages[number];
 export const targetActions=['warn','timeout','kick','ban','untimeout','warnings','cases'] as const;
 export type TargetAction=typeof targetActions[number];
-export const quickActions=['claim','release','close','history','status','incidents','giveaways','dashboard','web','transcript','create'] as const;
+export const quickActions=['claim','release','close','history','status','incidents','giveaways','dashboard','web','transcript','create','ticket-options'] as const;
 export type QuickAction=typeof quickActions[number];
 const snowflake=(s:string|undefined):s is string=>!!s&&/^\d{15,25}$/.test(s);
 export function staffId(kind:string,key:string,actor:string,target?:string){return `staff:${kind}:${key}:${actor}${target?':'+target:''}`;}

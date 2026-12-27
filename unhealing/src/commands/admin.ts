@@ -8,7 +8,7 @@ import { UserError } from '../utils/errors.js';
 import { type Module, requireAdmin, requireOwner, requirePerm, P, ephemeral } from './util.js';
 import { issueDashboardCode } from '../services/dashboard.js';
 
-const SECTIONS: SectionName[] = (Object.keys(schemas) as SectionName[]).filter(s => s !== 'casino');
+const SECTIONS: SectionName[] = (Object.keys(schemas) as SectionName[]).filter(s => s !== 'casino' && s !== 'economy');
 const sectionOpt = (o: any) => o.setName('section').setDescription('Settings section').setRequired(true).addChoices(...SECTIONS.map((s) => ({ name: s, value: s })));
 
 /** Convert a text option to a typed value: JSON literals, mentions to IDs, "none" to null. */

@@ -21,3 +21,14 @@ const icons: Record<string, string> = {
 export function ticketChoiceOptions(choices: readonly string[]) {
   return choices.map(label => ({ label, value: label, ...(categoryHint(label)?{description:categoryHint(label)}:{}), ...(Object.hasOwn(icons, label) ? { emoji: { name: icons[label] } } : {}) }));
 }
+
+/** Disabled options stay configured, but cannot be selected to open a new ticket. */
+export function activeTicketChoices(choices:readonly string[],disabled:readonly string[]):string[]{
+  return choices.filter(c=>!disabled.includes(c));
+}
+export function setTicketChoiceState(choices:readonly string[],disabled:readonly string[],label:string,enabled:boolean):string[]{
+  if(!choices.includes(label))throw new Error('Unknown ticket category');
+  const next=new Set(disabled.filter(c=>choices.includes(c)));
+  if(enabled)next.delete(label);else next.add(label);
+  return choices.filter(c=>next.has(c));
+}
