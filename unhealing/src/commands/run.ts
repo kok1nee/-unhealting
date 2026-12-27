@@ -16,5 +16,5 @@ export async function runCommand(ctx: Ctx, group: string | null, sub: string): P
 export function errorEmbed(e: unknown) {
   const user = e instanceof UserError;
   if (!user) log.error('command failed', { err: e });
-  return embed(user ? 'Not allowed' : 'Error', user ? (e as Error).message : 'Something went wrong. Nothing was charged twice and the error was logged.', 'danger');
+  return embed(user ? 'Not allowed' : 'Error', user ? (e as Error).message : 'Something went wrong. The error was logged.', 'danger');
 }

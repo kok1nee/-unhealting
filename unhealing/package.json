@@ -2,7 +2,7 @@
   "name": "unhealing",
   "version": "1.0.0",
   "private": true,
-  "description": "UNHEALING - security, moderation, economy and community Discord bot",
+  "description": "UNHEALING - security, moderation and community Discord bot",
   "type": "module",
   "engines": {
     "node": ">=20"

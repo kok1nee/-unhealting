@@ -4,7 +4,7 @@ import { isWelcomeMedia } from './welcome-core.js';
 import { DEFAULT_TICKET_CHOICES, ticketChoiceOptions } from './ticket-options.js';
 import { MIN_REASON, MAX_REASON, openModalId, closeModalId, reasonOrLegacy, type TicketSummary } from './ticket-core.js';
 
-export const ticketPanelRow=(choices:readonly string[]=DEFAULT_TICKET_CHOICES)=>new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder('Choose your support department').setMinValues(1).setMaxValues(1).addOptions(ticketChoiceOptions(choices)));
+export const ticketPanelRow=(choices:readonly string[]=DEFAULT_TICKET_CHOICES)=>new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('tk:select').setPlaceholder(choices.length?'Choose your support department':'All departments are closed').setDisabled(choices.length===0).setMinValues(1).setMaxValues(1).addOptions(choices.length?ticketChoiceOptions(choices):[{label:'No departments open',value:'__closed__'}]));
 export function ticketControlRow(assigned=false,closed=false){return new ActionRowBuilder<ButtonBuilder>().addComponents(
  new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim case').setEmoji('📌').setStyle(ButtonStyle.Primary).setDisabled(assigned||closed),
  new ButtonBuilder().setCustomId('tk:release').setLabel('Release case').setEmoji('↩️').setStyle(ButtonStyle.Secondary).setDisabled(!assigned||closed),

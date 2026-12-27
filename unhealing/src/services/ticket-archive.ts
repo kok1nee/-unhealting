@@ -1,6 +1,6 @@
 import type { Guild, Message } from 'discord.js';
-import { readableArchive } from './readable-transcript.js';
-import { archiveHtml, archiveStats, decodeArchive, type ArchiveTicket, type ArchiveMessage } from './transcript.js';
+import { cleanChatArchive, cleanChatPreview } from './clean-chat-transcript.js';
+import { archiveStats, decodeArchive, type ArchiveTicket, type ArchiveMessage } from './transcript.js';
 import { ticketStatusEmbed } from './ticket-ui.js';
 
 /** Capture snapshot data only; never fetch external media or attempt to recover deleted messages. */
@@ -29,15 +29,15 @@ async function caseNames(t:ArchiveTicket,guild:Guild){
  }));
  return (id:string)=>names.get(id)??guild.members.cache.get(id)?.displayName??guild.client.users.cache.get(id)?.username;
 }
-export async function ticketArchivePayload(t:ArchiveTicket,guild:Guild,format:'html'|'text'='html'){
+export async function ticketArchivePayload(t:ArchiveTicket,guild:Guild,_legacyFormat?:'html'|'text'){
  const guildName=guild.name;
  const lookup=await caseNames(t,guild);
  const e=ticketStatusEmbed(t), stats=archiveStats(t);
  const stem=`ticket-${String(t.number).padStart(4,'0')}`;
- let doc=format==='html'?archiveHtml(t,guildName,lookup):readableArchive(t,guildName,lookup),ext=format==='html'?'html':'txt';
- if(doc&&Buffer.byteLength(doc)>7_000_000&&ext==='html'){doc=readableArchive(t,guildName,lookup);ext='txt';}
+ const doc=cleanChatArchive(t,guildName,lookup),preview=cleanChatPreview(t,lookup);
  if(t.status==='CLOSED')e.addFields({name:'Case duration',value:stats.duration,inline:true},{name:'Messages captured',value:stats.messages===null?(doc?'Legacy record':'Not saved'):String(stats.messages)+(stats.limited?' (limited)':''),inline:true});
- e.addFields({name:'Transcript',value:doc?(ext==='html'?'Open the attached HTML file in your browser to view the chat. Case details and bot logs can be expanded.':format==='text'?'Readable conversation attached. Open the text file to see names, roles and messages.':'Large record: readable text export attached.'):'No saved transcript is available.'});
+ if(preview)e.addFields({name:'Recent conversation · UTC',value:preview});
+ e.addFields({name:'Transcript',value:doc?'Full chat attached as a readable text file. No browser or HTML required.':'No saved transcript is available.'});
  e.setFooter({text:'UNHEALING / CASE ARCHIVE • CONFIDENTIAL'});
- return {embeds:[e],...(doc?{files:[{attachment:Buffer.from(doc,'utf8'),name:`${stem}.${ext}`}]}:{}),allowedMentions:{parse:[] as never[]}};
+ return {embeds:[e],...(doc?{files:[{attachment:Buffer.from(doc,'utf8'),name:`${stem}.txt`}]}:{}),allowedMentions:{parse:[] as never[]}};
 }

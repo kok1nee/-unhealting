@@ -1,5 +1,6 @@
 import { ChannelType, MessageFlags, type Interaction } from 'discord.js';
 import { parseTicketModal } from '../services/ticket-core.js';
+import { TICKET_OPTIONS_COMMAND, openTicketOptions, handleTicketOptions } from '../services/ticket-controls.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
@@ -39,7 +40,12 @@ export async function onInteraction(i: Interaction) {
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
 
-    if (i.isChatInputCommand()) {
+    if (i.isMessageContextMenuCommand()) {
+      if(i.commandName!==TICKET_OPTIONS_COMMAND)return;
+      if(!(await claimEvent(`ix:${i.id}`)))return;
+      await openTicketOptions(i,i.targetMessage);return;
+    } else if (i.isChatInputCommand()) {
+      if(['economy','eco','balance','bal','casino','gamble','gambling'].includes(i.commandName))throw new UserError('Economy and gambling commands have been retired.');
       const legacy=i.commandName==='unhealing'||i.commandName==='lowkey';
       const route=shortRoute(i.commandName,i.options.getSubcommand(false));
       if(!legacy&&!route&&i.commandName!=='staff')return;
@@ -47,6 +53,9 @@ export async function onInteraction(i: Interaction) {
       if(i.commandName==='staff') {if(!allow(i.user.id))throw new UserError('You are sending commands too quickly. Slow down.');await openStaff(i);return;}
       if(route){await runCommand(i,route.group,route.sub);return;}
       await runCommand(i, i.commandName === 'lowkey' ? 'music' : i.options.getSubcommandGroup(false), i.options.getSubcommand());
+    } else if (i.isStringSelectMenu()&&i.customId.startsWith('tkcfg:')) {
+      if(!(await claimEvent(`ix:${i.id}`)))return;
+      await handleTicketOptions(i);
     } else if ((i.isButton()||i.isStringSelectMenu()||i.isUserSelectMenu()||i.isModalSubmit())&&i.customId.startsWith('staff:')) {
       if (!(await claimEvent(`ix:${i.id}`))) return;
       await handleStaff(i);

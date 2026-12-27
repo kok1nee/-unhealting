@@ -89,6 +89,8 @@ export const ticketsSchema = z.object({
   panelTitle: z.string().trim().min(1).max(200).default(DEFAULT_TICKET_TITLE),
   panelMessage: z.string().trim().min(1).max(1500).default(DEFAULT_TICKET_MESSAGE),
   choices: z.array(z.string().trim().min(1).max(80)).refine(validTicketChoices, 'Choose 1–10 distinct ticket labels.').default([...DEFAULT_TICKET_CHOICES]),
+  disabledChoices: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+  panelRefs: z.array(z.object({channelId:z.string().regex(/^\d{15,25}$/),messageId:z.string().regex(/^\d{15,25}$/)})).max(25).default([]),
 });
 
 export const schemas = {
@@ -139,8 +141,36 @@ export async function getSettings(guildId: string): Promise<GuildSettings> {
   return value;
 }
 
+/** Ticket availability is security-sensitive: read fresh, not from the 15-second cache. */
+export async function getTicketSettings(guildId:string):Promise<TicketSettings> {
+  const row=await prisma.guildConfig.findUnique({where:{guildId},select:{tickets:true}});
+  return ticketsSchema.parse(row?.tickets??{});
+}
+/** Atomic partial changes; simultaneous staff actions cannot silently overwrite each other. */
+export async function mutateTicketSettings(guildId:string,patch:(current:TicketSettings)=>Record<string,unknown>):Promise<TicketSettings> {
+  for(let attempt=0;attempt<5;attempt++) {
+    try {
+      const next=await prisma.$transaction(async tx=>{
+        const row=await tx.guildConfig.findUnique({where:{guildId},select:{tickets:true}});
+        const current=ticketsSchema.parse(row?.tickets??{});
+        const parsed=ticketsSchema.parse({...current,...patch(current)});
+        const value={...parsed,disabledChoices:[...new Set(parsed.disabledChoices)].filter(c=>parsed.choices.includes(c))};
+        await tx.guildConfig.upsert({where:{guildId},create:{guildId,tickets:value},update:{tickets:value}});
+        return value;
+      },{isolationLevel:'Serializable'});
+      cache.delete(guildId);
+      return next;
+    } catch(e) {
+      if(attempt<4&&['P2002','P2034'].includes((e as {code?:string})?.code??''))continue;
+      throw e;
+    }
+  }
+  throw new Error('Ticket configuration could not be saved. Try again.');
+}
+
 /** Validate and merge a partial update into one settings section. Throws ZodError on invalid input. */
 export async function updateSection<S extends SectionName>(guildId: string, section: S, patch: Record<string, unknown>) {
+  if(section==='tickets')return mutateTicketSettings(guildId,()=>patch);
   const current = (await getSettings(guildId))[section];
   const next = schemas[section].parse({ ...current, ...patch });
   await prisma.guildConfig.upsert({

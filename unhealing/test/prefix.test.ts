@@ -34,9 +34,11 @@ test('parser fills options positionally and greedily for the last string', () =>
 
 test('parser errors: unknown group, missing required, too many args', () => {
   assert.throws(() => parseCommand('nope x', groups), /Unknown group/);
-  assert.throws(() => parseCommand('economy pay 123456789012345678', groups), /Missing `amount`/);
-  assert.throws(() => parseCommand('economy balance a b', groups), /Too many/);
-  assert.throws(() => parseCommand('economy', groups), /Use:/);
+  assert.throws(() => parseCommand('mod ban', groups), /Missing `user`/);
+  assert.throws(() => parseCommand('security status a b', groups), /Too many/);
+  assert.throws(() => parseCommand('ticket', groups), /Use:/);
+  assert.throws(() => parseCommand('economy balance', groups), /Unknown group/);
+  assert.throws(() => parseCommand('casino slots', groups), /Unknown group/);
 });
 
 test('every slash subcommand is reachable and has a usage line', () => {
@@ -80,7 +82,7 @@ async function run(content: string, perms: boolean) {
 }
 
 test('text commands enforce the same permission checks as slash commands', async () => {
-  for (const cmd of ['mod ban 222222222222222222 spam', 'mod purge 5', 'security lockdown', 'admin set economy dailyReward 1', 'economy admin grant 222222222222222222 5', 'giveaway end abc']) {
+  for (const cmd of ['mod ban 222222222222222222 spam', 'mod purge 5', 'security lockdown', 'admin set tickets transcripts false', 'mod kick 222222222222222222 spam', 'giveaway end abc']) {
     const { p } = await run(cmd, false);
     await assert.rejects(p, /lack the permission|Only the server owner/, cmd);
   }
