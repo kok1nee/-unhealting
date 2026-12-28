@@ -1,5 +1,5 @@
 /** Welcome appearance helpers; deliberately independent of Discord and database. */
-export const welcomeStyles = ['night-drive','classic'] as const;
+export const welcomeStyles = ['night-drive','classic','cat-meme'] as const;
 export type WelcomeStyle = typeof welcomeStyles[number];
 export type WelcomeVars = {user:string;username:string;server:string;count:number};
 export function welcomeText(template:string,vars:WelcomeVars):string {
