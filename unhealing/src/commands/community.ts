@@ -35,12 +35,12 @@ export const welcome: Module = {
       .addChannelOption((o) => o.setName('channel').setDescription('Welcome channel').setRequired(true).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement))
       .addStringOption((o) => o.setName('title').setDescription('Title. Variables: {user} {username} {server} {count}').setMaxLength(200))
       .addStringOption((o) => o.setName('message').setDescription('Body. Variables: {user} {username} {server} {count}').setMaxLength(1500))
-      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'}))
+      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'},{name:'Cat meme',value:'cat-meme'}))
       .addStringOption((o) => o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy image/GIF link, or none to reset').setMaxLength(1500)))
     .addSubcommand((c) => c.setName('design').setDescription('Customize the welcome animation, text and background')
       .addStringOption((o) => o.setName('title').setDescription('Title. Variables: {user} {username} {server} {count}').setMaxLength(200))
       .addStringOption((o) => o.setName('message').setDescription('Body. Variables: {user} {username} {server} {count}').setMaxLength(1500))
-      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'}))
+      .addStringOption((o) => o.setName('style').setDescription('Welcome appearance').addChoices({name:'Night Drive / animated card',value:'night-drive'},{name:'Classic embed',value:'classic'},{name:'Cat meme',value:'cat-meme'}))
       .addStringOption((o) => o.setName('media_url').setDescription('Direct Discord, Tenor or Giphy image/GIF link, or none to reset').setMaxLength(1500)))
     .addSubcommand((c) => c.setName('goodbye').setDescription('Configure goodbye messages')
       .addBooleanOption((o) => o.setName('enabled').setDescription('Enable').setRequired(true))
@@ -70,7 +70,7 @@ export const welcome: Module = {
       const patch=welcomeAppearance(i);
       if(!Object.keys(patch).length)throw new UserError('Choose a title, message, style or media URL to update.');
       await updateSection(i.guildId,'welcome',patch);
-      await i.reply({embeds:[sectionEmbed('Welcome / Night Drive','Design saved','Use /unhealing welcome preview to see your personalized card. Existing welcome channel and roles are unchanged.')],flags:ephemeral});
+      await i.reply({embeds:[sectionEmbed('Welcome / Design','Design saved','Use /unhealing welcome preview to see your personalized card. Existing welcome channel and roles are unchanged.')],flags:ephemeral});
     },
     async goodbye(i) {
       requirePerm(i, P.ManageGuild);
