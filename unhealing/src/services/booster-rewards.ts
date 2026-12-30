@@ -31,6 +31,7 @@ export function buildBoosterCommand() {
     .addSubcommand(s=>s.setName('setup').setDescription('Admin: create the private booster reward panel'))
     .addSubcommand(s=>s.setName('codes').setDescription('Recover unused booster reward codes privately'))
     .addSubcommand(s=>s.setName('edit').setDescription('Request an edit to your existing custom role').addRoleOption(o=>o.setName('role').setDescription('Your existing custom booster role').setRequired(true)))
+    .addSubcommand(s=>s.setName('repost').setDescription('Staff: restore the saved custom role review message'))
     .addSubcommand(s=>s.setName('retry').setDescription('Owner: recover a review interrupted by a bot restart'));
 }
 
@@ -307,6 +308,20 @@ export async function handleBoosterInteraction(i:Interaction<'cached'>){
     const action=i.options.getSubcommand();
     if(action==='setup'){await setup(i);return;}
     if(action==='codes'){await recover(i);return;}
+    if(action==='repost'){
+      await i.deferReply({flags:EPHEMERAL});
+      // Reposting does not approve anything. Staff may restore their own card,
+      // but requireReviewer still prevents self-approval/denial/revisions.
+      if(!await isTicketStaff(i.member))throw new UserError('Only ticket staff can restore a booster review message.');
+      const channel=i.channel;
+      if(channel?.type!==ChannelType.GuildText)throw new UserError('Run this command inside an open booster ticket.');
+      const ticket=await prisma.ticket.findFirst({where:{guildId:i.guildId,channelId:channel.id,status:'OPEN'}});
+      const request=ticket?await prisma.boosterRequest.findUnique({where:{ticketId:ticket.id}}):null;
+      if(!request||request.guildId!==i.guildId)throw new UserError('This is not an open booster ticket.');
+      if(request.status!=='REVIEW')throw new UserError('Only requests awaiting staff review can be reposted. If an approval was interrupted, the owner can use /booster retry when eligible.');
+      await channel.send(reviewPayload(request));
+      await i.editReply('Staff review restored. Your original role name, color, icon and code reservation are unchanged.');return;
+    }
     if(action==='retry'){
       if(i.user.id!==i.guild.ownerId)throw new UserError('Only the server owner may recover an interrupted approval.');
       await i.deferReply({flags:EPHEMERAL});
