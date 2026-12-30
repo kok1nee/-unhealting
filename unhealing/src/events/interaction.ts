@@ -6,6 +6,7 @@ import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
+import { handleBoosterInteraction } from '../services/booster-rewards.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { musicButton } from '../services/music/player.js';
 import { runSocialSlash, handleSocialButton } from '../services/social.js';
@@ -39,6 +40,14 @@ export async function onInteraction(i: Interaction) {
       return;
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
+
+    // Booster components are persistent and use the same interaction deduplication as tickets.
+    if ((i.isChatInputCommand() && i.commandName === 'booster') ||
+        ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('boost:'))) {
+      if (i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
+      if (!(await claimEvent(`ix:${i.id}`))) return;
+      await handleBoosterInteraction(i); return;
+    }
 
     if (i.isMessageContextMenuCommand()) {
       if(i.commandName!==TICKET_OPTIONS_COMMAND)return;

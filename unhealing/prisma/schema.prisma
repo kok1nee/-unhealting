@@ -242,3 +242,50 @@ model ProcessedEvent {
 
   @@index([createdAt])
 }
+
+// UNHEALING booster rewards. Redemption codes are stored only as SHA-256 digests.
+model BoosterConfig {
+  guildId        String @id
+  categoryId     String
+  panelChannelId String
+  panelMessageId String
+}
+
+model BoosterReward {
+  id              String   @id @default(cuid())
+  guildId         String
+  userId          String
+  sourceMessageId String
+  ordinal         Int
+  codeHash        String   @unique
+  status          String   @default("AVAILABLE") // AVAILABLE | RESERVED | REDEEMED | DENIED
+  roleId          String?  @unique
+  createdAt       DateTime @default(now())
+  requests        BoosterRequest[]
+
+  @@unique([guildId, sourceMessageId, ordinal])
+  @@index([guildId, userId, status])
+}
+
+model BoosterRequest {
+  id           String   @id @default(cuid())
+  rewardId     String
+  reward       BoosterReward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+  ticketId     String   @unique
+  guildId      String
+  userId       String
+  kind         String   // NEW | EDIT
+  status       String   @default("DRAFT") // DRAFT | REVIEW | CHANGES | PROCESSING | APPROVED | DENIED
+  revision     Int      @default(0)
+  name         String?
+  color        Int?
+  iconKind     String   @default("none")
+  iconValue    String?
+  reviewedBy   String?
+  reviewReason String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([guildId, userId, status])
+  @@index([rewardId, status])
+}
