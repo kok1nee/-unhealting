@@ -1,5 +1,6 @@
 import { AuditLogEvent, Events, type Client } from 'discord.js';
 import { onInteraction } from './interaction.js';
+import { onBoostMessage } from '../services/booster-rewards.js';
 import { handlePrefixMessage } from '../commands/prefix/handler.js';
 import { handleSocialMessage } from '../services/social.js';
 import { awardMessageXp } from '../services/leveling.js';
@@ -14,6 +15,7 @@ const safe = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<unknow
 export function registerEvents(client: Client) {
   client.on(Events.InteractionCreate, (i) => void onInteraction(i));
   client.on(Events.MessageCreate, safe('messageCreate', async (m) => {
+    if (await onBoostMessage(m)) return;
     if (await handleSocialMessage(m)) return;
     if (!m.inGuild()) {
       if (!m.author.bot && !m.webhookId && /^(?:lowkey!|unhealing!)/i.test(m.content.trim())) {

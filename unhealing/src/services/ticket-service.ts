@@ -81,6 +81,9 @@ export async function checkTicketClose(channelId:string,closer:GuildMember){
  const t=await prisma.ticket.findFirst({where:{guildId:closer.guild.id,channelId,status:'OPEN'}});
  if(!t)throw new UserError('This is not an open ticket.');
  if(!canCloseTicket(t.openerId,closer.id,await isTicketStaff(closer)))throw new UserError('Only the opener or staff can close this ticket.');
+ // UNHEALING booster close guard: use the staff review workflow before closing.
+ const booster=await prisma.boosterRequest.findUnique({where:{ticketId:t.id},select:{status:true}});
+ if(booster&&!['APPROVED','DENIED'].includes(booster.status))throw new UserError('Use the booster review buttons to approve or deny this request before closing.');
  return t;
 }
 
@@ -108,7 +111,7 @@ export async function closeTicket(channel:TextChannel,closer:GuildMember,rawReas
  if(channel.guild.id!==closer.guild.id)throw new UserError('This ticket is not in your server.');
  const settings=await getSettings(channel.guild.id),s=settings.tickets;
  let chat:string|null=null;
- if(s.transcripts){try{chat=await conversation(channel);}catch{throw new UserError('Could not read ticket history. Check Read Message History permission and retry. Ticket stays open.');}}
+ if(s.transcripts||t.subject==='Booster / Custom Role Request'){try{chat=await conversation(channel);}catch{throw new UserError('Could not read ticket history. Check Read Message History permission and retry. Ticket stays open.');}}
  const closedAt=new Date();
  // Claim/release and close cannot change a closed ticket. Use the latest assignee for the final record.
  const saved=await prisma.$transaction(async tx=>{
