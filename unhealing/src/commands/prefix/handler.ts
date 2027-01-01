@@ -18,6 +18,7 @@ export async function handlePrefixMessage(msg: Message): Promise<boolean> {
   if (!(await claimEvent(`msg:${msg.id}`))) return true; // another instance already runs this command
   try {
     if (rest === '' || /^help$/i.test(rest)) { await msg.reply({ ...helpPayload('home', msg.author.id), allowedMentions: { parse: [], repliedUser: false } }); return true; }
+    if (/^setup(?:\s|$)/i.test(rest)) { await msg.reply({content:'Use /setup for the private server builder.',allowedMentions:{parse:[],repliedUser:false}});return true; }
     const parsed = parseCommand(rest, defs());
     const sub = defs().find((g) => g.name === parsed.subcommandGroup)!.options!.find((s) => s.name === parsed.subcommand)!;
     const ctx = new PrefixContext(msg, await resolveOptions(msg, sub, parsed));

@@ -1,7 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 
-export const BRAND = 'UNHEALING';
-export const TAGLINE = 'YOUR SERVER. OUR PROTECTION.';
+export const BRAND = 'OVERHYPE';
+export const TAGLINE = 'OVERHYPE | Community & moderation';
 export const COLORS = { base: 0xff459a, ok: 0x66e6b6, warn: 0xffcd81, danger: 0xff657c } as const;
 export const CURRENCY = 'Shards';
 export const VERSION = 'V6';
@@ -21,12 +21,12 @@ export function moduleColor(section:string):number {
 }
 /** Presentation only; explicit success, warning and danger colors are never overridden. */
 export function embed(title:string,description?:string,tone:keyof typeof COLORS='base'){
- const e=new EmbedBuilder().setColor(tone==='base'?moduleColor(title):COLORS[tone]).setAuthor({name:'UNHEALING / AFTERHOURS'}).setTitle(title.slice(0,256)||BRAND).setFooter({text:'UNHEALING  /  AFTERHOURS  /  '+VERSION});
+ const e=new EmbedBuilder().setColor(tone==='base'?moduleColor(title):COLORS[tone]).setAuthor({name:BRAND}).setTitle(title.slice(0,256)||BRAND).setFooter({text:BRAND});
  if(description)e.setDescription(description);
  return e;
 }
 export function sectionEmbed(section:string,title:string,description?:string,tone:keyof typeof COLORS='base'){
- const e=embed(title,description,tone).setAuthor({name:'UNHEALING  /  '+section.toUpperCase()});
+ const e=embed(title,description,tone).setAuthor({name:BRAND+' / '+section});
  if(tone==='base')e.setColor(moduleColor(section));
  return e;
 }

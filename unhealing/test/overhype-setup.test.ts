@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {layout,defaults,templateIds,moduleIds,newRoles,selectModules} from '../src/services/setup-core.js';
+test('all templates contain valid unique modules',()=>{for(const t of templateIds){const m=defaults(t);assert.equal(new Set(m).size,m.length);assert.ok(m.every(x=>moduleIds.includes(x)));}});
+test('private ticket archives and staff categories; public ticket entry',()=>{const l=layout(['tickets','staff','logs','information','voice']);for(const n of ['TICKETS','TICKET ARCHIVE','STAFF','LOGS'])assert.equal(l.find(c=>c.name==='OVERHYPE / '+n)?.private,true);assert.equal(l.find(c=>c.name==='OVERHYPE / SUPPORT')?.private,false);assert.ok(l.find(c=>c.name==='OVERHYPE / VOICE')?.channels.every(c=>c.voice));assert.ok(l.find(c=>c.name==='OVERHYPE / INFORMATION')?.channels.every(c=>c.readOnly));});
+test('selection validates and deduplicates; no unnecessary staff role',()=>{assert.throws(()=>selectModules(['constructor']));assert.deepEqual(selectModules(['tickets','tickets']),['tickets']);assert.deepEqual(newRoles(['tickets'],true,false),[]);assert.deepEqual(newRoles(['tickets'],false,false),['Overhype Staff']);assert.deepEqual(newRoles(['verification'],false,false),['Overhype Member']);});

@@ -14,11 +14,11 @@ export function publicPanel(kind:PublicPanelKind,title:string,description:string
   const hasArt=!custom&&artwork&&existsSync(file);
   const c=new ContainerBuilder().setAccentColor(kind==='support'?COLORS.base:0x4de8f5);
   if(custom)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(custom).setDescription('Custom support banner')));
-  if(hasArt)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription(kind==='support'?'UNHEALING Support center':'UNHEALING Member verification')));
-  c.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# UNHEALING / AFTERHOURS  •  '+(kind==='support'?'01 PRIVATE SUPPORT':'02 MEMBER ACCESS')+'\n'+panelHeading(title)+'\n'+(description.trim()||'Choose an option below.').slice(0,1500)));
+  if(hasArt)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription(kind==='support'?'Overhype Support':'Overhype Verification')));
+  c.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# OVERHYPE  •  '+(kind==='support'?'01 PRIVATE SUPPORT':'02 MEMBER ACCESS')+'\n'+panelHeading(title)+'\n'+(description.trim()||'Choose an option below.').slice(0,1500)));
   c.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   c.addTextDisplayComponents(new TextDisplayBuilder().setContent(kind==='support'?'**01  /  SELECT CATEGORY**\nChoose the department that matches your request.\n**02  /  SUBMIT DETAILS**\nEnter your opening reason in the form.\n**03  /  STAFF RESPONSE**\nYour private case will be created for authorized staff.':'**01  /  VERIFY MEMBERSHIP**\nSelect the button below to receive the configured member role.\n**02  /  ENTER THE COMMUNITY**\nRead the server rules before participating.'));
   c.addActionRowComponents(row.toJSON());
-  c.addTextDisplayComponents(new TextDisplayBuilder().setContent(kind==='support'?'-# UNHEALING / SUPPORT  •  Opening and closing reasons are required.':'-# UNHEALING / ACCESS  •  No external sign-in required.'));
+  c.addTextDisplayComponents(new TextDisplayBuilder().setContent(kind==='support'?'-# OVERHYPE / SUPPORT  •  Opening and closing reasons are required.':'-# OVERHYPE / ACCESS  •  No external sign-in required.'));
   return { flags:MessageFlags.IsComponentsV2,components:[c],...(hasArt?{files:[{attachment:file,name}]}:{}),allowedMentions:{parse:[]} };
 }

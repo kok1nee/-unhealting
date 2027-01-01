@@ -1,5 +1,5 @@
 export const helpPages = {
-  home: { label: 'Command center', icon: '🏠', description: 'Your guide to the UNHEALING network.', items: [
+  home: { label: 'Command center', icon: '🏠', description: 'Your guide to Overhype.', items: [
     ['Music', 'Play tracks, manage your queue and control your voice session.'],
     ['Community', 'Levels, support tickets and giveaways.'],
     ['Interactions', 'Hugs, kisses and animated reactions.'],
@@ -8,15 +8,15 @@ export const helpPages = {
     ['/play', 'Search by song or supported link.'], ['/nowplaying', 'Open your playback controls.'],
     ['/queue', 'Browse your voice room queue.'], ['/rooms', 'View active visible rooms and available audio instances.'], ['/pause /resume', 'Pause or resume playback.'],
     ['/skip /stop', 'Skip a track or stop the session.'], ['/volume /loop', 'Adjust volume and repeat mode.'],
-    ['lowkey!p song name', 'Quick text command.'] ] },
+    ['L!p song name', 'Quick text command.'] ] },
   community: { label: 'Community', icon: '👥', description: 'Connect with the community.', items: [
     ['/unhealing level rank', 'Check your level and XP.'], ['/unhealing level leaderboard', 'View the server rankings.'],
     ['/giveaway list', 'See active giveaways.'], ['Support panel', 'Choose a department and submit an opening reason to contact staff privately.'], ['/close','Close a case with a resolution reason.'] ] },
   social: { label: 'Interactions', icon: '💜', description: 'Send an animated reaction to someone.', items: [
     ['/interaction hug / kiss / cuddle', 'Social GIF reactions.'], ['/interaction pat / poke / slap', 'More reactions.'],
-    ['/interaction bite / handhold', 'More choices.'], ['lowkey!hug @member', 'Use a quick text command.'] ] },
+    ['/interaction bite / handhold', 'More choices.'], ['L!hug @member', 'Use a quick text command.'] ] },
   staff: { label: 'Staff & security', icon: '🛡️', description: 'These commands require the appropriate server permissions. Owner-only controls remain owner-only.', items: [
-    ['/staff','Private module menu with member selectors and action forms.'], ['/claim /release /close','Work on the current support case.'], ['/tickets /transcript','Private ticket history, chat preview and clean text transcript.'],
+    ['/setup','Owner: select modules and preview a safe server layout.'], ['/announce','Post a community announcement.'], ['L!ban / L!timeout','Quick moderation commands.'], ['/staff','Private module menu with member selectors and action forms.'], ['/claim /release /close','Work on the current support case.'], ['/tickets /transcript','Private ticket history, chat preview and clean text transcript.'],
     ['/warn /timeout', 'Moderate a member.'], ['/cases', 'Review moderation history.'],
     ['/security /incidents', 'Inspect the protection system.'], ['/unhealing security trust', 'Owner-only trusted user management.'],
     ['/ticket setup /panel', 'Configure and post a support panel.'], ['/ticket design','Set a custom support GIF, title or message.'], ['/ticket options','High staff: enable or disable categories; also available from the panel message Apps menu.'], ['/welcome setup /design', 'Configure welcome channel, animated background and text.'],

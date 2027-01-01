@@ -8,14 +8,14 @@ const validId = (v: string) => /^\d{15,25}$/.test(v);
 export type SocialText = { action: SocialAction; target: string | null; error?: string };
 /** Intentionally handles only social commands; all other prefix commands use the existing parser. */
 export function parseSocialText(content: string): SocialText | null {
-  const m = /^(?:lowkey!|unhealing!)\s*(?:(?:interaction|social)\s+)?([a-z]+)(?:\s+([\s\S]*))?$/i.exec(content.trim());
+  const m = /^(?:l!|lowkey!|unhealing!)\s*(?:(?:interaction|social)\s+)?([a-z]+)(?:\s+([\s\S]*))?$/i.exec(content.trim());
   if (!m) return null;
   const action = m[1]!.toLowerCase();
   if (!isSocialAction(action)) return null;
   const raw = (m[2] ?? '').trim();
   if (!raw) return { action, target: null };
   const target = /^<@!?(\d{15,25})>$/.exec(raw)?.[1] ?? raw;
-  if (!validId(target)) return { action, target: null, error: `Use lowkey!${action} @user (or a Discord user ID).` };
+  if (!validId(target)) return { action, target: null, error: `Use L!${action} @user (or a Discord user ID).` };
   return { action, target };
 }
 export function socialShortcut(rest: string): string {
