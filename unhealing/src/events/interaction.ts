@@ -6,7 +6,7 @@ import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
 import { claimEvent } from '../services/dedupe.js';
-import { handleBoosterInteraction } from '../services/booster-rewards.js';
+import { handleBoosterInteraction, handleBoosterDMReview } from '../services/booster-rewards.js';
 import { handleDashButton, handleDashSelect } from '../commands/admin.js';
 import { musicButton } from '../services/music/player.js';
 import { runSocialSlash, handleSocialButton } from '../services/social.js';
@@ -34,6 +34,12 @@ export async function onInteraction(i: Interaction) {
       if (action) { await runSocialSlash(i, action); return; }
     } else if (i.isButton() && i.customId.startsWith('social:')) {
       await handleSocialButton(i); return;
+    }
+    // Only the dedicated DM review button bypasses the cached-guild guard.
+    if(i.isButton()&&!i.inGuild()&&i.customId.startsWith('boostdm:')){
+      if(!allow(i.user.id))throw new UserError('You are sending commands too quickly. Slow down.');
+      if(!(await claimEvent(`ix:${i.id}`)))return;
+      await handleBoosterDMReview(i);return;
     }
     if (!i.inCachedGuild()) {
       if (i.isRepliable()) await i.reply({ content: 'That command requires a server. Try /interaction hug, kiss or cuddle in DMs.', flags: MessageFlags.Ephemeral });
