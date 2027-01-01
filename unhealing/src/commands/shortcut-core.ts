@@ -3,7 +3,7 @@ export const direct = {
   ban:['mod','ban'],unban:['mod','unban'],kick:['mod','kick'],timeout:['mod','timeout'],untimeout:['mod','untimeout'],warn:['mod','warn'],warnings:['mod','warnings'],clearwarnings:['mod','clearwarnings'],purge:['mod','purge'],slowmode:['mod','slowmode'],cases:['mod','cases'],
   claim:['ticket','claim'],release:['ticket','release'],close:['ticket','close'],tickets:['ticket','history'],transcript:['ticket','inspect'],
   play:['music','play'],skip:['music','skip'],pause:['music','pause'],resume:['music','resume'],stop:['music','stop'],queue:['music','queue'],volume:['music','volume'],rooms:['music','rooms'],leave:['music','leave'],join:['music','join'],nowplaying:['music','nowplaying'],loop:['music','loop'],shuffle:['music','shuffle'],seek:['music','seek'],remove:['music','remove'],move:['music','move'],clear:['music','clear'],autoplay:['music','autoplay'],stay:['music','247'],
-  dashboard:['admin','dashboard'],web:['admin','web'],lockdown:['security','lockdown'],unlock:['security','unlock'],security:['security','status'],incidents:['security','incidents'],help:['help','menu'],
+  announce:['welcome','announce'],dashboard:['admin','dashboard'],web:['admin','web'],lockdown:['security','lockdown'],unlock:['security','unlock'],security:['security','status'],incidents:['security','incidents'],help:['help','menu'],
 } as const;
 export const grouped = {
   ticket:['panel','setup','design','history','inspect','close','claim','release','options'],

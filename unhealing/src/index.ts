@@ -3,6 +3,7 @@ import { ApplicationIntegrationType, Client, Events, GatewayIntentBits, Partials
 import { loadEnv } from './config/env.js';
 import { prisma } from './db.js';
 import { buildCommand } from './commands/index.js';
+import { buildSetupCommand } from './commands/setup.js';
 import { buildShortCommands } from './commands/shortcuts.js';
 import { buildTicketOptionsCommand } from './services/ticket-controls.js';
 import { buildBoosterCommand } from './services/booster-rewards.js';
@@ -52,7 +53,7 @@ async function main() {
         const application = await c.application.fetch();
         userInstall = Object.hasOwn(application.integrationTypesConfig ?? {}, ApplicationIntegrationType.UserInstall);
       } catch { log.warn('Could not check User Install; bot-DM commands remain available'); }
-      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()];
+      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildSetupCommand().toJSON(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()];
       let body = makeBody(userInstall);
       try {
         await rest.put(Routes.applicationCommands(env.DISCORD_CLIENT_ID), { body });

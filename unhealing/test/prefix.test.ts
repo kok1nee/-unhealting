@@ -17,6 +17,15 @@ test('both prefixes are recognised, case-insensitive; other text is not', () => 
   assert.equal(stripPrefix('hello lowkey! x'), null);
 });
 
+test('Overhype short prefixes route to canonical handlers',()=>{
+  assert.equal(stripPrefix('L!p song'),'p song');
+  assert.equal(stripPrefix('l!timeout user 10m'),'timeout user 10m');
+  const p=parseCommand('timeout 123456789012345678 2h repeated spam',groups);
+  assert.equal(p.subcommandGroup,'mod');assert.equal(p.raw.get('minutes'),'120');assert.equal(p.raw.get('reason'),'repeated spam');
+  const b=parseCommand('ban 123456789012345678 repeated spam',groups);
+  assert.equal(b.raw.get('reason'),'repeated spam');
+  assert.equal(parseCommand('security trust list',groups).subcommand,'trust');
+});
 test('tokenizer handles quotes and key="quoted value"', () => {
   assert.deepEqual(tokenize('a "b c" d').map((t) => t.text), ['a', 'b c', 'd']);
   assert.deepEqual(tokenize('reason="x y z" n=1').map((t) => t.text), ['reason=x y z', 'n=1']);

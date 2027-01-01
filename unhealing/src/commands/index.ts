@@ -11,7 +11,7 @@ import type { Handler, Module } from './util.js';
 export const modules: Module[] = [security, mod, welcome, giveaway, level, ticket, admin, music, social, help];
 
 export function buildCommand() {
-  const cmd = new SlashCommandBuilder().setName('unhealing').setDescription('UNHEALING — your server. our protection.').setIntegrationTypes(ApplicationIntegrationType.GuildInstall).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM);
+  const cmd = new SlashCommandBuilder().setName('unhealing').setDescription('Overhype — legacy command menu').setIntegrationTypes(ApplicationIntegrationType.GuildInstall).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM);
   for (const m of modules) cmd.addSubcommandGroup((g) => m.build(g));
   return cmd;
 }

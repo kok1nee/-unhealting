@@ -18,8 +18,8 @@ export function registerEvents(client: Client) {
     if (await onBoostMessage(m)) return;
     if (await handleSocialMessage(m)) return;
     if (!m.inGuild()) {
-      if (!m.author.bot && !m.webhookId && /^(?:lowkey!|unhealing!)/i.test(m.content.trim())) {
-        await m.reply({ content: 'That command requires a server. Try lowkey!hug, lowkey!kiss or lowkey!cuddle.', allowedMentions: { parse: [], repliedUser: false } });
+      if (!m.author.bot && !m.webhookId && /^(?:l!|lowkey!|unhealing!)/i.test(m.content.trim())) {
+        await m.reply({ content: 'That command requires a server. Try L!hug, L!kiss or L!cuddle.', allowedMentions: { parse: [], repliedUser: false } });
       }
       return;
     }

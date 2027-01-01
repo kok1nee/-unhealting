@@ -40,7 +40,7 @@ function render(data:Record<string,unknown>,cat=false):Promise<Buffer|undefined>
 }
 export function classicWelcome(member:GuildMember,s:WelcomeSettings){
   const vars={user:`${member}`,username:member.user.username,server:member.guild.name,count:member.guild.memberCount};
-  const e=sectionEmbed('Welcome / Community',clipText(welcomeText(s.title,{...vars,user:member.displayName}),256)||'Welcome',clipText(welcomeText(s.message,vars),4096)).setThumbnail(member.displayAvatarURL({size:256})).addFields({name:'Member count',value:String(vars.count),inline:true}).setFooter({text:'UNHEALING • Community gateway'});
+  const e=sectionEmbed('Welcome / Community',clipText(welcomeText(s.title,{...vars,user:member.displayName}),256)||'Welcome',clipText(welcomeText(s.message,vars),4096)).setThumbnail(member.displayAvatarURL({size:256})).addFields({name:'Member count',value:String(vars.count),inline:true}).setFooter({text:'OVERHYPE • Welcome'});
   if(s.mediaUrl&&isWelcomeMedia(s.mediaUrl))e.setImage(s.mediaUrl);
   return {embeds:[e],allowedMentions:{parse:[] as never[],users:[member.id]}};
 }

@@ -2,6 +2,7 @@ import { ChannelType, MessageFlags, type Interaction } from 'discord.js';
 import { parseTicketModal } from '../services/ticket-core.js';
 import { TICKET_OPTIONS_COMMAND, openTicketOptions, handleTicketOptions } from '../services/ticket-controls.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
+import { openSetup, handleSetup } from '../commands/setup.js';
 import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
@@ -47,6 +48,14 @@ export async function onInteraction(i: Interaction) {
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
 
+    if (i.isChatInputCommand() && i.commandName === 'setup') {
+      if (!(await claimEvent('ix:'+i.id))) return;
+      await openSetup(i); return;
+    }
+    if ((i.isButton() || i.isStringSelectMenu()) && i.customId.startsWith('ohsetup:')) {
+      if (!(await claimEvent('ix:'+i.id))) return;
+      await handleSetup(i); return;
+    }
     // Booster components are persistent and use the same interaction deduplication as tickets.
     if ((i.isChatInputCommand() && i.commandName === 'booster') ||
         ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('boost:'))) {

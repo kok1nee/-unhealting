@@ -1,9 +1,10 @@
 import { UserError } from '../../utils/errors.js';
 import { musicShortcut } from '../../services/music/options.js';
+import { direct, timeoutMinutes } from '../shortcut-core.js';
 import { socialShortcut } from '../../services/social-core.js';
 
 /** Text command prefixes. Matching is case-insensitive; a space after the prefix is optional. */
-export const PREFIXES = ['lowkey!', 'unhealing!'] as const;
+export const PREFIXES = ['l!', 'lowkey!', 'unhealing!'] as const;
 
 export function stripPrefix(content: string): string | null {
   const lower = content.toLowerCase();
@@ -55,7 +56,26 @@ export function usage(group: string, sub: SubDef): string {
  * A string option that is the last unfilled option takes the rest of the line.
  */
 export function parseCommand(rest: string, groups: GroupDef[]): Resolved {
-  const tokens = tokenize(socialShortcut(musicShortcut(rest)));
+  const expanded = socialShortcut(musicShortcut(rest));
+  let tokens = tokenize(expanded);
+  const key = tokens[0]?.text.toLowerCase() ?? '';
+  const existing = groups.find(g=>g.name===key)?.options?.some(s=>s.name===tokens[1]?.text.toLowerCase());
+  const route = !existing && Object.hasOwn(direct,key) ? direct[key as keyof typeof direct] : undefined;
+  if(route) tokens=[{text:route[0],start:0},{text:route[1],start:0},...tokens.slice(1)];
+  if(route && key==='timeout' && tokens[3]) {
+    const t=tokens[3]; const named=/^(minutes|duration)=/.test(t.text);
+    const n=timeoutMinutes(t.text.replace(/^(minutes|duration)=/,''));
+    if(n!==null) tokens[3]={...t,text:(named?'minutes=':'')+String(n)};
+  }
+  if(route && key==='ban' && tokens.length>4 && !tokens.slice(3).some(t=>/^(reason|delete_days)=/.test(t.text))) {
+    tokens.splice(3,tokens.length-3,{text:'reason='+tokens.slice(3).map(t=>t.text).join(' '),start:tokens[3]!.start});
+  }
+  if(route && key==='announce' && tokens.length>4 && !tokens.slice(2).some(t=>/^(title|text|channel)=/.test(t.text))) {
+    const last=tokens[tokens.length-1]!;
+    const hasChannel=/^<#\d{15,25}>$/.test(last.text);
+    const end=hasChannel?tokens.length-1:tokens.length;
+    tokens.splice(3,end-3,{text:'text='+tokens.slice(3,end).map(t=>t.text).join(' '),start:tokens[3]!.start});
+  }
   const group = groups.find((g) => g.name === tokens[0]?.text.toLowerCase());
   if (!group) throw new UserError(tokens[0] ? `Unknown group \`${tokens[0].text}\`.` : 'Specify a command.');
   const sub = (group.options ?? []).find((s) => s.name === tokens[1]?.text.toLowerCase());
