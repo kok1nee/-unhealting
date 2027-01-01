@@ -1,4 +1,4 @@
-export const socialActions = ['hug', 'kiss', 'cuddle', 'pat', 'slap', 'poke', 'bite', 'handhold'] as const;
+export const socialActions = ['hug', 'kiss', 'cuddle', 'pat', 'slap', 'poke', 'bite', 'handhold', 'highfive', 'punch', 'dance', 'stare', 'cry', 'laugh', 'wave', 'gift'] as const;
 export type SocialAction = typeof socialActions[number];
 export const legacySocialActions = ['hug', 'kiss', 'cuddle'] as const;
 const actions = new Set<string>(socialActions);
@@ -38,6 +38,14 @@ export const labels: Record<SocialAction, { title: string; verb: string; self: s
   poke: { title: 'POKE', verb: 'poked', self: 'poked themselves' },
   bite: { title: 'PLAYFUL BITE', verb: 'playfully nibbled', self: 'pretended to nibble their sleeve' },
   handhold: { title: 'HAND HOLD', verb: 'held hands with', self: 'held their own hands' },
+  highfive:{title:'HIGH FIVE',verb:'gave a high five to',self:'celebrated with a high five'},
+  punch:{title:'PLAYFUL PUNCH',verb:'sent a pretend punch to',self:'sent a silly action reaction'},
+  dance:{title:'DANCE',verb:'danced with',self:'started dancing'},
+  stare:{title:'STARE',verb:'stared at',self:'stared dramatically'},
+  cry:{title:'CRY',verb:'sent a crying reaction to',self:'sent a crying reaction'},
+  laugh:{title:'LAUGH',verb:'laughed with',self:'started laughing'},
+  wave:{title:'WAVE',verb:'waved at',self:'waved hello'},
+  gift:{title:'GIFT',verb:'sent a virtual gift to',self:'sent themselves a virtual gift'},
 };
 export function socialCaption(action: SocialAction, actor: string, target: string): string {
   if (!validId(actor) || !validId(target)) throw new Error('Invalid social participant');

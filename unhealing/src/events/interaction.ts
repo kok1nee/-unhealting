@@ -3,6 +3,7 @@ import { parseTicketModal } from '../services/ticket-core.js';
 import { TICKET_OPTIONS_COMMAND, openTicketOptions, handleTicketOptions } from '../services/ticket-controls.js';
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { openSetup, handleSetup } from '../commands/setup.js';
+import { clubButton } from '../commands/club.js';
 import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
@@ -47,6 +48,7 @@ export async function onInteraction(i: Interaction) {
       return;
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
+    if (i.isButton() && i.customId.startsWith('ohclub:')) { if (!(await claimEvent(`ix:${i.id}`))) return; await clubButton(i); return; }
 
     if (i.isChatInputCommand() && i.commandName === 'setup') {
       if (!(await claimEvent('ix:'+i.id))) return;

@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {buildCommand,findHandler} from '../src/commands/index.js';
+import {buildShortCommands} from '../src/commands/shortcuts.js';
+import {buildSocialCommand} from '../src/commands/social.js';
+import {socialActions} from '../src/services/social-core.js';
+import {parseCommand,type GroupDef} from '../src/commands/prefix/parser.js';
+import {readFileSync} from 'node:fs';
+test('social club aliases register without exceeding Discord limits',()=>{const full=buildCommand().toJSON(),commands=buildShortCommands(),names=commands.map(x=>x.name);assert.ok(names.length+6<=100);assert.equal(new Set(names).size,names.length);for(const n of ['events','games','club','afk','back','birthday','aura','logs','say','permissions','servercheck','backup'])assert.ok(names.includes(n),n);for(const [g,s] of [['events','create'],['games','trivia'],['logs','setup'],['birthday','set'],['member','afk']])assert.equal(typeof findHandler(g,s),'function');assert.ok((full.options?.length??0)<=25);for(const c of commands)assert.ok((c.options?.length??0)<=25);assert.equal(parseCommand('afk brb for dinner',full.options as unknown as GroupDef[]).raw.get('reason'),'brb for dinner');});
+test('new reactions are registered with small bundled GIF fallback assets',()=>{const json=buildSocialCommand().toJSON();assert.equal(json.options?.length,socialActions.length);for(const name of ['highfive','punch','dance','stare','cry','laugh','wave','gift']){assert.ok(json.options?.some(o=>o.name===name));const b=readFileSync(new URL('../assets/social/'+name+'.gif',import.meta.url));assert.match(b.subarray(0,6).toString(),/^GIF8[79]a$/);assert.ok(b.length<1500000);}});

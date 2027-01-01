@@ -289,3 +289,27 @@ model BoosterRequest {
   @@index([guildId, userId, status])
   @@index([rewardId, status])
 }
+
+// OVERHYPE Social Club: bounded guild-local state, durable voting and privacy-conscious audit metadata.
+model OhState {
+  guildId String
+  kind String
+  key String
+  data Json
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@id([guildId, kind, key])
+  @@index([kind, updatedAt])
+}
+model OhLog {
+  id String @id
+  guildId String
+  kind String
+  subject String?
+  actor String?
+  channel String?
+  summary String
+  createdAt DateTime @default(now())
+  @@index([guildId, createdAt])
+  @@index([guildId, kind, createdAt])
+}

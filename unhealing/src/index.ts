@@ -32,7 +32,7 @@ async function main() {
 
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
-    partials: [Partials.GuildMember, Partials.Channel],
+    partials: [Partials.GuildMember, Partials.Channel, Partials.Message],
     allowedMentions: { parse: [] },
   });
   registerEvents(client);

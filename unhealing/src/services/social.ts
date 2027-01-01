@@ -55,13 +55,14 @@ function checkRate(userId: string) {
 }
 async function payload(action: SocialAction, actor: string, target: string, previous?: string) {
   const e = sectionEmbed('Social / AFTERHOURS',labels[action].title, socialCaption(action, actor, target));
-  const gif = await chooseGif(action, previous);
+  const gif = action==='gift'?undefined:await chooseGif(action, previous);
+  e.addFields({name:'How to use',value:`\`L!${action} @member\` or \`/interaction ${action}\``});
   const files: AttachmentBuilder[] = [];
   if (gif) {
-    e.setImage(gif.url).setFooter({ text: `UNHEALING • nekos.best${gif.anime ? ` • ${gif.anime}` : ''}` });
+    e.setImage(gif.url).setFooter({ text: `OVERHYPE • nekos.best${gif.anime ? ` • ${gif.anime}` : ''}` });
   } else {
     files.push(await fallback(action));
-    e.setImage(`attachment://${action}.gif`).setFooter({ text: 'UNHEALING • offline animation' });
+    e.setImage(`attachment://${action}.gif`).setFooter({ text: 'OVERHYPE • offline animation' });
   }
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder()
     .setCustomId(socialButtonId(action, actor, target)).setLabel('New animation').setStyle(ButtonStyle.Secondary).setEmoji('🔄'));

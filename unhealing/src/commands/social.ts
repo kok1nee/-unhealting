@@ -6,6 +6,7 @@ import type { Module, Handler } from './util.js';
 const descriptions: Record<SocialAction, string> = {
   hug: 'Give someone a hug', kiss: 'Send someone a kiss', cuddle: 'Cuddle with someone', pat: 'Give a friendly head pat',
   slap: 'Send a playful slap reaction', poke: 'Poke someone', bite: 'Send a playful bite reaction', handhold: 'Hold hands with someone',
+  highfive:'Give a high five',punch:'Send a pretend punch reaction',dance:'Dance together',stare:'Send a staring reaction',cry:'Send a crying reaction',laugh:'Send a laughing reaction',wave:'Wave hello',gift:'Send a virtual gift',
 };
 function define(action: SocialAction, sub: SlashCommandSubcommandBuilder) {
   return sub.setName(action).setDescription(descriptions[action])
