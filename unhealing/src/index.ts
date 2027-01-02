@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { ApplicationIntegrationType, Client, Events, GatewayIntentBits, Partials, REST, Routes, ActivityType } from 'discord.js';
 import { loadEnv } from './config/env.js';
 import { prisma } from './db.js';
-import { buildCommand } from './commands/index.js';
+import { buildRegisteredCommand } from './commands/index.js';
 import { buildSetupCommand } from './commands/setup.js';
 import { buildShortCommands } from './commands/shortcuts.js';
 import { buildTicketOptionsCommand } from './services/ticket-controls.js';
@@ -32,8 +32,8 @@ async function main() {
   log.info('database ready');
 
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
-    partials: [Partials.GuildMember, Partials.Channel, Partials.Message],
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildWebhooks, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
+    partials: [Partials.GuildMember, Partials.Channel, Partials.Message, Partials.Reaction, Partials.User],
     allowedMentions: { parse: [] },
   });
   registerEvents(client);
@@ -54,7 +54,7 @@ async function main() {
         const application = await c.application.fetch();
         userInstall = Object.hasOwn(application.integrationTypesConfig ?? {}, ApplicationIntegrationType.UserInstall);
       } catch { log.warn('Could not check User Install; bot-DM commands remain available'); }
-      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildSetupCommand().toJSON(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()].map(command => {
+      const makeBody = (personal: boolean) => [buildRegisteredCommand(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildSetupCommand().toJSON(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()].map(command => {
         const before = commandSize(command);
         const fitted = fitCommand(command);
         if (fitted !== command) log.info(`Slash command /${command.name} compacted: ${before} -> ${commandSize(fitted)} characters`);

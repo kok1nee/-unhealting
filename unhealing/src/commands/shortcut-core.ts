@@ -1,5 +1,6 @@
 /** Fixed routes. No user-controlled handler names are accepted. */
 export const direct = {
+  suggest:['communityplus','suggest'],starboard:['communityplus','starboard'],embed:['studio','embed'],sticky:['studio','sticky'],autoresponder:['studio','autoresponder'],staffstats:['staffplus','stats'],note:['staffplus','note'],staffapplication:['staffplus','apply'],appeal:['staffplus','appeal'],jail:['staffplus','jail'],unjail:['staffplus','unjail'],schedule:['workflow','schedule'],automation:['workflow','automation'],access:['control','access'],sentinel:['control','sentinel'],rollback:['control','rollback'],analytics:['control','analytics'],serverstats:['control','analytics'],
   afk:['member','afk'],back:['member','back'],aura:['member','aura'],say:['manage','say'],servercheck:['manage','servercheck'],permissions:['manage','permissions'],backup:['security','backup'],
   ban:['mod','ban'],unban:['mod','unban'],kick:['mod','kick'],timeout:['mod','timeout'],untimeout:['mod','untimeout'],warn:['mod','warn'],warnings:['mod','warnings'],clearwarnings:['mod','clearwarnings'],purge:['mod','purge'],slowmode:['mod','slowmode'],cases:['mod','cases'],
   claim:['ticket','claim'],release:['ticket','release'],close:['ticket','close'],tickets:['ticket','history'],transcript:['ticket','inspect'],
@@ -7,6 +8,7 @@ export const direct = {
   announce:['welcome','announce'],dashboard:['admin','dashboard'],web:['admin','web'],lockdown:['security','lockdown'],unlock:['security','unlock'],security:['security','status'],incidents:['security','incidents'],help:['help','menu'],
 } as const;
 export const grouped = {
+  rewards:['set','remove','list','progress','sync','enable'],voicemaster:['setup','panel','rename','limit','lock','unlock','hide','show','invite','kick','transfer'],rolepanel:['setup','remove'],communityplus:['suggest','review','starboard','starboardoff'],studio:['embed','sticky','autoresponder','responses'],staffplus:['stats','note','notes','apply','appeal','status','review','jailsetup','jail','unjail'],workflow:['schedule','scheduled','cancel','automation','automations'],control:['setup','access','accesslist','sentinel','alerts','rollback','analytics'],
   club:['setup','status','guide'],events:['create','movienight','tournament','contest','musicvote','poll','list','results','close','bracket'],games:['trivia','wyr','truthordare','counting'],birthday:['set','remove','status'],logs:['setup','status','settings','health','test','enable','disable','ignore','retention','search','timeline','filter','export','member'],
   ticket:['panel','setup','design','history','inspect','close','claim','release','options'],
   welcome:['setup','design','preview','goodbye','disable','autorole','verification','announce'],

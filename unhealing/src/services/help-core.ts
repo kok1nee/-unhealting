@@ -1,6 +1,8 @@
+import {controlHelpPages} from './control-help.js';
 // Each field contains a short description followed by an actionable usage example.
 const cmd=(name:string,description:string,usage:string):readonly [string,string]=>[name,`${description}\n**Usage:** ${usage}`];
 export const helpPages = {
+ ...controlHelpPages,
  home:{label:'Command center',icon:'🏠',description:'OVERHYPE — pick a category below. The L! prefix and original /unhealing routes remain available.',items:[
   cmd('/help','Open the command guide.','`/help` or `L!help`'),cmd('/club guide','Social Club commands and channel setup.','`/club guide`'),cmd('/staff','Private staff command menu.','`/staff`'),cmd('/setup','Original server builder (owner).','`/setup template:custom`'),cmd('/club setup','Entertainment channels (owner).','`/club setup` then `confirm:true`'),cmd('/logs setup','Private audit channels (owner).','`/logs setup staff_role:@Staff` then `confirm:true`')]},
  music:{label:'Music',icon:'🎧',description:'Join a voice channel first. Commands affect your voice session.',items:[

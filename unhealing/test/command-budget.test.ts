@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {commandSize,fitCommand} from '../src/services/command-budget.js';
-import {buildCommand} from '../src/commands/index.js';
+import {buildRegisteredCommand} from '../src/commands/index.js';
 import {buildShortCommands} from '../src/commands/shortcuts.js';
 import {buildLegacyMusicCommand} from '../src/commands/music.js';
 import {buildSocialCommand} from '../src/commands/social.js';
@@ -22,6 +22,6 @@ test('oversized command is compacted without altering option schemas or source',
  assert.ok(commandSize(fitted)<=7900);assert.deepEqual(schemaOnly(c),schemaOnly(fitted));assert.ok(commandSize(c)>8000);
 });
 test('real slash schemas fit and keep every existing route',()=>{
- const commands=[buildCommand().toJSON(),buildLegacyMusicCommand().toJSON(),buildSocialCommand().toJSON(),...buildShortCommands()];
+ const commands=[buildRegisteredCommand(),buildLegacyMusicCommand().toJSON(),buildSocialCommand().toJSON(),...buildShortCommands()];
  for(const c of commands){const fitted=fitCommand(c);assert.ok(commandSize(fitted)<=7900,c.name);assert.deepEqual(schemaOnly(c),schemaOnly(fitted));}
 });

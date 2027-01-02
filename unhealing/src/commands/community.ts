@@ -6,6 +6,7 @@ import { getSettings, getTicketSettings, updateSection } from '../config/setting
 import { openTicketOptions, rememberTicketPanel } from '../services/ticket-controls.js';
 import * as gw from '../services/giveaway.js';
 import * as lv from '../services/leveling.js';
+import { replaceRewards, requireSafeRole } from '../services/reward-roles.js';
 import * as cm from '../services/community.js';
 import { ticketArchivePayload } from '../services/ticket-archive.js';
 import { ticketAssignment } from './ticket-assignment.js';
@@ -176,12 +177,10 @@ export const level: Module = {
       await i.reply({ embeds: [embed('Leaderboard', rows.length ? rows.map((r, n) => `\`${podium(n)}\`  <@${r.userId}>  ·  **LV ${r.level}**  ·  ${fmt(r.xp)} XP`).join('\n') : 'No activity yet.')], allowedMentions: { parse: [] } });
     },
     async reward(i) {
-      requirePerm(i, P.ManageGuild);
-      const role = i.options.getRole('role', true);
-      if (role.managed || role.position >= i.guild.members.me!.roles.highest.position) throw new UserError('I cannot assign that role.');
-      const cur = (await getSettings(i.guildId)).leveling.roleRewards.filter((r) => r.level !== i.options.getInteger('level', true));
-      await updateSection(i.guildId, 'leveling', { roleRewards: [...cur, { level: i.options.getInteger('level', true), roleId: role.id }] });
-      await i.reply({ embeds: [embed('Level reward', `${role} at level ${i.options.getInteger('level', true)}.`)], flags: ephemeral, allowedMentions: { parse: [] } });
+      if(i.user.id!==i.guild.ownerId)throw new UserError('Only the owner can configure level rewards.');
+      const role=i.guild.roles.cache.get(i.options.getRole('role',true).id);requireSafeRole(i.guild,role);
+      const level=i.options.getInteger('level',true);await replaceRewards(i.guild,rows=>[...rows.filter(r=>r.level!==level),{level,roleId:role!.id}]);
+      await i.reply({embeds:[embed('Level reward',`<@&${role!.id}> at level ${level}. Use /rewards sync for existing members.`)],flags:ephemeral,allowedMentions:{parse:[]}});
     },
   },
 };
