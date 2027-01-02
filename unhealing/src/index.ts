@@ -15,6 +15,7 @@ import { startScheduler, stopScheduler } from './jobs/scheduler.js';
 import { startHealth } from './health.js';
 import { log } from './utils/logger.js';
 import { TAGLINE } from './theme.js';
+import { fitCommand, commandSize } from './services/command-budget.js';
 
 async function waitForDatabase(attempts = 10) {
   for (let n = 1; n <= attempts; n++) {
@@ -53,7 +54,12 @@ async function main() {
         const application = await c.application.fetch();
         userInstall = Object.hasOwn(application.integrationTypesConfig ?? {}, ApplicationIntegrationType.UserInstall);
       } catch { log.warn('Could not check User Install; bot-DM commands remain available'); }
-      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildSetupCommand().toJSON(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()];
+      const makeBody = (personal: boolean) => [buildCommand().toJSON(), buildLegacyMusicCommand().toJSON(), buildSocialCommand(personal).toJSON(), ...buildShortCommands(), buildSetupCommand().toJSON(), buildTicketOptionsCommand().toJSON(), buildBoosterCommand().toJSON()].map(command => {
+        const before = commandSize(command);
+        const fitted = fitCommand(command);
+        if (fitted !== command) log.info(`Slash command /${command.name} compacted: ${before} -> ${commandSize(fitted)} characters`);
+        return fitted;
+      });
       let body = makeBody(userInstall);
       try {
         await rest.put(Routes.applicationCommands(env.DISCORD_CLIENT_ID), { body });
@@ -70,7 +76,7 @@ async function main() {
         await rest.put(Routes.applicationGuildCommands(env.DISCORD_CLIENT_ID, env.DEV_GUILD_ID), { body: guildBody });
       }
       log.info('commands registered', { scope: env.DEV_GUILD_ID ? 'global + guild' : 'global', userInstall });
-    } catch (err) { log.error('command registration failed', { err }); }
+    } catch (err) { log.error('command registration failed: ' + (err instanceof Error ? err.message : String(err)), { err }); }
     await startScheduler(c);
   });
 
