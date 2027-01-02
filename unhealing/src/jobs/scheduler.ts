@@ -5,10 +5,14 @@ import { endGiveaway } from '../services/giveaway.js';
 import { blackjackAct } from '../services/casino.js';
 import { createBackup, unlock } from '../services/security.js';
 import { pruneEvents } from '../services/dedupe.js';
+import { clubTick } from '../commands/club.js';
+import { pruneAudit } from '../commands/audit.js';
 import { bjEmbed, bjRow } from '../commands/economy.js';
 
 const BACKUP_EVERY_MS = 6 * 3_600_000;
 let timer: NodeJS.Timeout | null = null;
+let clubTimer: NodeJS.Timeout | null = null;
+const clubWork=(client:Client)=>{void clubTick(client).catch(err=>log.warn('club tick failed',{err}));void pruneAudit(client).catch(err=>log.warn('audit prune failed',{err}));};
 let busy = false;
 
 async function run(client: Client, kind: string, refId: string) {
@@ -65,8 +69,9 @@ export async function startScheduler(client: Client) {
   timer = setInterval(() => void tick(client), 10_000);
   setInterval(() => void pruneEvents().catch((err) => log.warn('event prune failed', { err })), 3_600_000).unref();
   timer.unref();
+  clubTimer=setInterval(()=>clubWork(client),60_000);clubTimer.unref();clubWork(client);
   void tick(client);
 }
 export const ensureGuildTasks = (guildId: string) =>
   prisma.scheduledTask.createMany({ data: [{ kind: 'BACKUP', refId: guildId, runAt: new Date(Date.now() + 60_000) }], skipDuplicates: true });
-export function stopScheduler() { if (timer) clearInterval(timer); }
+export function stopScheduler() { if (timer) clearInterval(timer); if(clubTimer)clearInterval(clubTimer); }

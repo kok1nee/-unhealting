@@ -6,9 +6,11 @@ import { admin } from './admin.js';
 import { music } from './music.js';
 import { social } from './social.js';
 import { help } from './help.js';
+import { club, events, games, members, birthday } from './club.js';
+import { logs, management } from './audit.js';
 import type { Handler, Module } from './util.js';
 
-export const modules: Module[] = [security, mod, welcome, giveaway, level, ticket, admin, music, social, help];
+export const modules: Module[] = [security, mod, welcome, giveaway, level, ticket, admin, music, social, help, club, events, games, members, birthday, logs, management];
 
 export function buildCommand() {
   const cmd = new SlashCommandBuilder().setName('unhealing').setDescription('Overhype — legacy command menu').setIntegrationTypes(ApplicationIntegrationType.GuildInstall).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM);

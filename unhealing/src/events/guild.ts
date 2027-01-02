@@ -1,5 +1,7 @@
 import { AuditLogEvent, Events, type Client } from 'discord.js';
 import { onInteraction } from './interaction.js';
+import { clubMessage, clearClubMember } from '../commands/club.js';
+import { registerAudit } from '../commands/audit.js';
 import { onBoostMessage } from '../services/booster-rewards.js';
 import { handlePrefixMessage } from '../commands/prefix/handler.js';
 import { handleSocialMessage } from '../services/social.js';
@@ -13,6 +15,8 @@ const safe = <A extends unknown[]>(name: string, fn: (...a: A) => Promise<unknow
   void fn(...a).catch((err) => log.error(`event ${name} failed`, { err }));
 
 export function registerEvents(client: Client) {
+  registerAudit(client);
+  client.on(Events.GuildMemberRemove, safe('clubMemberRemove', m => clearClubMember(m.guild.id,m.id)));
   client.on(Events.InteractionCreate, (i) => void onInteraction(i));
   client.on(Events.MessageCreate, safe('messageCreate', async (m) => {
     if (await onBoostMessage(m)) return;
@@ -25,6 +29,7 @@ export function registerEvents(client: Client) {
     }
     if (await handlePrefixMessage(m)) return;
     if (await sec.inspectMessage(m)) return;
+    await clubMessage(m).catch(err=>log.warn('club message failed',{err}));
     await awardMessageXp(m);
   }));
   client.on(Events.GuildMemberAdd, safe('memberAdd', async (m) => { await sec.onMemberJoin(m); await cm.handleJoin(m); }));
