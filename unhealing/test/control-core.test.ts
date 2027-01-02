@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeRewards,rewardIds,parseFuture,exactKeyword,nextVote,safeColor,isRestrictedRoute} from '../src/services/control-core.js';
+import {controlHelpPages,controlGroups} from '../src/services/control-help.js';
+const a='111111111111111111',b='222222222222222222';
+test('cumulative reward milestones use existing role IDs and deduplicate',()=>{const r=normalizeRewards([{level:10,roleId:b},{level:5,roleId:a},{level:20,roleId:a}]);assert.deepEqual(r.map(x=>x.level),[5,10,20]);assert.deepEqual(rewardIds(r,4),[]);assert.deepEqual(rewardIds(r,5),[a]);assert.deepEqual(rewardIds(r,20),[a,b]);});
+test('invalid or duplicate reward levels rejected',()=>{for(const rows of [[{level:0,roleId:a}],[{level:2.5,roleId:a}],[{level:5,roleId:'@everyone'}],[{level:5,roleId:a},{level:5,roleId:b}]])assert.throws(()=>normalizeRewards(rows));});
+test('schedules require a timezone, future date, and maximum 90 days',()=>{const now=Date.parse('2027-01-02T00:00:00Z');assert.equal(parseFuture('2027-01-03T10:00:00+01:00',now),Date.parse('2027-01-03T09:00:00Z'));for(const s of ['2027-01-03T10:00','yesterday','2027-01-01T10:00:00Z','2028-01-01T00:00:00Z'])assert.equal(parseFuture(s,now),null);});
+test('keyword matching, vote toggle, and color validation',()=>{assert.equal(exactKeyword('  Good   MORNING  '),'good morning');const r=nextVote({},a,1);assert.deepEqual(nextVote(r,a,0),{[a]:0});assert.deepEqual(nextVote(r,a,1),{});assert.equal(safeColor('#A855F7'),0xa855f7);assert.equal(safeColor('not color'),null);});
+test('extra staff access gates never include owner controls',()=>{assert.equal(isRestrictedRoute('studio/embed'),true);assert.equal(isRestrictedRoute('control/access'),false);assert.equal(isRestrictedRoute('constructor'),false);assert.equal(isRestrictedRoute('rewards/set'),false);});
+test('every new help category contains usage and stays within embed limits',()=>{assert.equal(new Set(controlGroups).size,8);for(const p of Object.values(controlHelpPages)){assert.ok(p.items.length<=25);assert.ok(p.items.every(([n,v])=>n.length<=256&&v.length<=1024&&v.includes('**Usage:**')));assert.ok(p.items.reduce((n,[k,v])=>n+k.length+v.length,0)<5500);}});

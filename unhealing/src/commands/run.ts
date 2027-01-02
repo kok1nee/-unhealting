@@ -3,6 +3,7 @@ import { UserError } from '../utils/errors.js';
 import { allow } from '../utils/rateLimit.js';
 import { log } from '../utils/logger.js';
 import { findHandler } from './index.js';
+import { checkControlAccess } from './control.js';
 import type { Ctx } from './util.js';
 
 /** Single entry for both slash and text commands: rate limit, handler lookup, then the shared handler (which does permission checks). */
@@ -10,6 +11,7 @@ export async function runCommand(ctx: Ctx, group: string | null, sub: string): P
   if (!allow(ctx.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
   const h = findHandler(group, sub);
   if (!h) throw new UserError('Unknown command.');
+  await checkControlAccess(ctx,group,sub);
   await h(ctx);
 }
 

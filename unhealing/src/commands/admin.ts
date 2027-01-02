@@ -84,6 +84,7 @@ export const admin: Module = {
       const key = i.options.getString('key', true);
       if (!(key in (schemas[section] as any).shape)) throw new UserError(`Unknown key \`${key}\` for ${section}. Keys: ${Object.keys((schemas[section] as any).shape).join(', ')}`);
       try {
+        if(section==='leveling'&&key==='roleRewards')throw new UserError('Use /rewards set or /rewards remove for validated role rewards.');
         const next = await updateSection(i.guildId, section, { [key]: coerce(i.options.getString('value', true)) });
         await i.reply({ embeds: [embed('Setting saved', `\`${section}.${key}\` = ${JSON.stringify((next as any)[key])}`)], flags: ephemeral });
       } catch (e) {

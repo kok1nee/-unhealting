@@ -7,12 +7,17 @@ import { createBackup, unlock } from '../services/security.js';
 import { pruneEvents } from '../services/dedupe.js';
 import { clubTick } from '../commands/club.js';
 import { pruneAudit } from '../commands/audit.js';
+import { cleanVoiceRooms } from '../commands/voicemaster.js';
+import { workflowTick } from '../commands/studio.js';
+import { sentinelTick } from '../commands/control.js';
 import { bjEmbed, bjRow } from '../commands/economy.js';
 
 const BACKUP_EVERY_MS = 6 * 3_600_000;
 let timer: NodeJS.Timeout | null = null;
 let clubTimer: NodeJS.Timeout | null = null;
-const clubWork=(client:Client)=>{void clubTick(client).catch(err=>log.warn('club tick failed',{err}));void pruneAudit(client).catch(err=>log.warn('audit prune failed',{err}));};
+let controlBusy=false;
+async function controlTick(client:Client){if(controlBusy)return;controlBusy=true;try{for(const fn of [cleanVoiceRooms,workflowTick,sentinelTick])await fn(client).catch(err=>log.warn('control tick failed',{err}));}finally{controlBusy=false;}}
+const clubWork=(client:Client)=>{void clubTick(client).catch(err=>log.warn('club tick failed',{err}));void pruneAudit(client).catch(err=>log.warn('audit prune failed',{err}));void controlTick(client);};
 let busy = false;
 
 async function run(client: Client, kind: string, refId: string) {

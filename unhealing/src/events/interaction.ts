@@ -4,6 +4,8 @@ import { TICKET_OPTIONS_COMMAND, openTicketOptions, handleTicketOptions } from '
 import { runCommand, errorEmbed } from '../commands/run.js';
 import { openSetup, handleSetup } from '../commands/setup.js';
 import { clubButton } from '../commands/club.js';
+import { voiceButton } from '../commands/voicemaster.js';
+import { communityButton } from '../commands/communityplus.js';
 import { shortRoute } from '../commands/shortcut-core.js';
 import { openStaff, handleStaff } from '../commands/staff.js';
 import { helpSelect } from '../commands/help.js';
@@ -49,6 +51,8 @@ export async function onInteraction(i: Interaction) {
     }
     if (!i.isChatInputCommand() && !allow(i.user.id)) throw new UserError('You are sending commands too quickly. Slow down.');
     if (i.isButton() && i.customId.startsWith('ohclub:')) { if (!(await claimEvent(`ix:${i.id}`))) return; await clubButton(i); return; }
+    if(i.isButton()&&i.customId.startsWith('ohvc:')){if(!(await claimEvent(`ix:${i.id}`)))return;await voiceButton(i);return;}
+    if(i.isButton()&&(i.customId.startsWith('ohrole:')||i.customId.startsWith('ohsuggest:'))){if(!(await claimEvent(`ix:${i.id}`)))return;await communityButton(i);return;}
 
     if (i.isChatInputCommand() && i.commandName === 'setup') {
       if (!(await claimEvent('ix:'+i.id))) return;

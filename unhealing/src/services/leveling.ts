@@ -3,6 +3,7 @@ import type { Message } from 'discord.js';
 import { randomInt } from 'node:crypto';
 import { prisma } from '../db.js';
 import { getSettings } from '../config/settings.js';
+import { syncRewardRoles } from './reward-roles.js';
 
 /** Total XP required to reach `level`. */
 export const xpForLevel = (level: number) => 100 * level * level;
@@ -27,12 +28,10 @@ export async function awardMessageXp(msg: Message): Promise<void> {
   if (claimed.count !== 1) return;
   const row = await prisma.memberLevel.findUniqueOrThrow({ where: { guildId_userId: { guildId, userId } } });
   const lvl = levelFromXp(row.xp);
+  await syncRewardRoles(msg.member,lvl,s.roleRewards);
   if (lvl <= row.level) return;
   const up = await prisma.memberLevel.updateMany({ where: { guildId, userId, level: row.level }, data: { level: lvl } });
   if (up.count !== 1) return;
-  for (const r of s.roleRewards.filter((r) => r.level <= lvl)) {
-    if (!msg.member.roles.cache.has(r.roleId)) await msg.member.roles.add(r.roleId, 'UNHEALING level reward').catch(() => undefined);
-  }
   if (s.announce) {
     const ch = (s.announceChannelId && msg.guild.channels.cache.get(s.announceChannelId)) || msg.channel;
     if (ch && 'send' in ch) await ch.send({ content: `${msg.author} reached **level ${lvl}**.`, allowedMentions: { users: [userId] } }).catch(() => undefined);
